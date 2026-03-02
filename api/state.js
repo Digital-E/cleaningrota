@@ -101,8 +101,8 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
     names.forEach(name => {
       const area = effective[name];
-      // Skip absent people — no event needed
-      if (!area || area === "🏠 Absent") return;
+      // Skip absent and break people — only create events for cleaning duties
+      if (!area || area === "🏠 Absent" || area === "🌴 Break") return;
       eventsToCreate.push({
         summary: `${area} — ${name}`,
         description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5`,
@@ -113,11 +113,14 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     });
   });
 
-  // Insert in batches of 10 to avoid rate limits
+  // Insert in batches of 10 — catch individual failures so one bad event
+  // doesn't abort the rest of the schedule
   for (let i = 0; i < eventsToCreate.length; i += 10) {
     await Promise.all(
       eventsToCreate.slice(i, i + 10).map(resource =>
-        calendar.events.insert({ calendarId, resource })
+        calendar.events.insert({ calendarId, resource }).catch(err =>
+          console.error("Event insert failed:", resource.summary, err?.message)
+        )
       )
     );
   }
