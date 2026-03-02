@@ -52,7 +52,7 @@ function makeCalendarClient() {
     key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, "\n"),
     scopes: ["https://www.googleapis.com/auth/calendar"],
   });
-  return { calendar: google.calendar({ version: "v3", auth }), calendarId };
+  return { calendar: google.calendar({ version: "v3", auth }), calendarId, auth };
 }
 
 async function deleteAllRotaEvents(calendar, calendarId) {
@@ -73,13 +73,56 @@ async function deleteAllRotaEvents(calendar, calendarId) {
   ));
 }
 
+// Send up to 50 event inserts per HTTP request using the Google Batch API,
+// avoiding the per-request rate limit that kills individual concurrent inserts.
+async function batchInsertEvents(auth, calendarId, eventsToCreate) {
+  if (eventsToCreate.length === 0) return;
+  const { token } = await auth.getAccessToken();
+  const encodedId = encodeURIComponent(calendarId);
+
+  for (let i = 0; i < eventsToCreate.length; i += 50) {
+    const chunk = eventsToCreate.slice(i, i + 50);
+    const boundary = `rota_batch_${Date.now()}`;
+
+    const parts = chunk.map((resource, idx) => [
+      `--${boundary}`,
+      `Content-Type: application/http`,
+      `Content-ID: <item${i + idx}>`,
+      ``,
+      `POST /calendar/v3/calendars/${encodedId}/events`,
+      `Content-Type: application/json`,
+      ``,
+      JSON.stringify(resource),
+    ].join("\r\n"));
+
+    const body = parts.join("\r\n") + `\r\n--${boundary}--`;
+
+    const res = await fetch("https://www.googleapis.com/batch/calendar/v3", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": `multipart/mixed; boundary="${boundary}"`,
+      },
+      body,
+    });
+
+    const text = await res.text();
+    if (!res.ok) {
+      console.error(`Batch insert HTTP ${res.status}:`, text.slice(0, 400));
+    } else {
+      const failures = (text.match(/HTTP\/1\.1 [45]\d\d/g) || []).length;
+      if (failures > 0) console.error(`${failures}/${chunk.length} batch items failed`);
+    }
+  }
+}
+
 async function doSync({ names, cycleCount, absences, startDate }) {
   const client = makeCalendarClient();
   if (!client) {
     console.log("Calendar env vars not set — skipping sync");
     return;
   }
-  const { calendar, calendarId } = client;
+  const { calendar, calendarId, auth } = client;
 
   // Delete all existing rota events
   await deleteAllRotaEvents(calendar, calendarId);
@@ -113,21 +156,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     });
   });
 
-  // Insert in batches of 10 with a 150ms gap to stay within Google's rate limit
-  // (~5–10 QPS). 8 batches × ~450ms each ≈ 3.6s — well within Vercel's 10s limit.
-  const BATCH = 10;
-  for (let i = 0; i < eventsToCreate.length; i += BATCH) {
-    await Promise.all(
-      eventsToCreate.slice(i, i + BATCH).map(resource =>
-        calendar.events.insert({ calendarId, resource }).catch(err =>
-          console.error("Event insert failed:", resource.summary, err?.message, err?.code, err?.status)
-        )
-      )
-    );
-    if (i + BATCH < eventsToCreate.length) {
-      await new Promise(r => setTimeout(r, 150));
-    }
-  }
+  await batchInsertEvents(auth, calendarId, eventsToCreate);
 }
 
 export default async function handler(req, res) {
