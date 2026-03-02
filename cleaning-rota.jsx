@@ -33,12 +33,6 @@ const weekDate = (weekIdx, startDate) => {
   return `${fmt(start)}–${fmt(end)}`;
 };
 
-// Default start date suggestion: next Monday
-const nextMonday = () => {
-  const d = getMonday(new Date());
-  d.setDate(d.getDate() + 7);
-  return d.toISOString().split("T")[0];
-};
 
 const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -71,32 +65,6 @@ const CSS = `
     border-color: #3A3228 !important;
     outline: none;
   }
-  .rota-date-input {
-    background: #181614;
-    border: 1px solid #272320;
-    border-radius: 8px;
-    color: #EAE5DC;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    padding: 8px 12px;
-    outline: none;
-    color-scheme: dark;
-    transition: border-color 0.15s;
-  }
-  .rota-date-input:focus { border-color: #C8952A; }
-  .rota-save-btn {
-    background: #C8952A;
-    border: none;
-    border-radius: 8px;
-    color: #0B0A09;
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 8px 18px;
-    cursor: pointer;
-    transition: opacity 0.15s;
-  }
-  .rota-save-btn:hover { opacity: 0.85; }
 `;
 
 export default function CleaningRota() {
@@ -107,7 +75,6 @@ export default function CleaningRota() {
   const [absences, setAbsences] = useState({});
   const [absenceMode, setAbsenceMode] = useState(false);
   const [startDate, setStartDate] = useState(null);
-  const [pendingDate, setPendingDate] = useState(nextMonday());
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "saving" | "saved" | "error"
   const loaded = useRef(false);
   const webcalUrl = import.meta.env.VITE_CALENDAR_WEBCAL_URL;
@@ -120,7 +87,8 @@ export default function CleaningRota() {
         if (data.names) setNames(data.names);
         if (data.cycleCount) setCycleCount(data.cycleCount);
         if (data.absences) setAbsences(data.absences);
-        if (data.startDate) setStartDate(data.startDate);
+        const sd = data.startDate || new Date().toISOString().split("T")[0];
+        setStartDate(sd);
         loaded.current = true;
       })
       .catch(() => { loaded.current = true; });
@@ -252,59 +220,33 @@ export default function CleaningRota() {
             </p>
           </div>
 
-          {/* Setup / Sync Panel */}
-          {!startDate ? (
-            <div style={{
-              background: "#111010", borderRadius: 12,
-              padding: "20px 24px", marginBottom: 28,
-              border: "1px solid #2C1850",
-              borderLeft: "3px solid #8860C0",
-            }}>
-              <p style={{ fontSize: 9, color: "#4A4540", letterSpacing: 4, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", margin: "0 0 12px" }}>Setup — Rota Start Date</p>
-              <p style={{ fontSize: 12, color: "#5A5550", margin: "0 0 16px", lineHeight: 1.7 }}>
-                Set the Monday your rota begins. This fixes all calendar event dates permanently.
-              </p>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <input
-                  type="date"
-                  className="rota-date-input"
-                  value={pendingDate}
-                  onChange={e => setPendingDate(e.target.value)}
-                />
-                <button
-                  className="rota-save-btn"
-                  onClick={() => setStartDate(pendingDate)}
-                >Set Start Date</button>
-              </div>
+          {/* Sync Panel */}
+          <div style={{
+            background: "#111010", borderRadius: 12,
+            padding: "14px 20px", marginBottom: 28,
+            border: "1px solid #1E1C19",
+            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              {webcalUrl ? (
+                <div>
+                  <p style={{ fontSize: 9, color: "#3A3530", letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", margin: "0 0 4px" }}>Calendar Subscription</p>
+                  <a href={webcalUrl} style={{ fontSize: 11, color: "#C8952A", fontFamily: "'JetBrains Mono', monospace", wordBreak: "break-all", textDecoration: "none" }}>
+                    {webcalUrl}
+                  </a>
+                </div>
+              ) : (
+                <p style={{ fontSize: 11, color: "#3A3530", fontFamily: "'JetBrains Mono', monospace", margin: 0 }}>
+                  Add <code style={{ color: "#5A5550" }}>VITE_CALENDAR_WEBCAL_URL</code> to show subscription link
+                </p>
+              )}
             </div>
-          ) : (
-            <div style={{
-              background: "#111010", borderRadius: 12,
-              padding: "14px 20px", marginBottom: 28,
-              border: "1px solid #1E1C19",
-              display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
-            }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                {webcalUrl ? (
-                  <div>
-                    <p style={{ fontSize: 9, color: "#3A3530", letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", margin: "0 0 4px" }}>Calendar Subscription</p>
-                    <a href={webcalUrl} style={{ fontSize: 11, color: "#C8952A", fontFamily: "'JetBrains Mono', monospace", wordBreak: "break-all", textDecoration: "none" }}>
-                      {webcalUrl}
-                    </a>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: 11, color: "#3A3530", fontFamily: "'JetBrains Mono', monospace", margin: 0 }}>
-                    Add <code style={{ color: "#5A5550" }}>VITE_CALENDAR_WEBCAL_URL</code> to show subscription link
-                  </p>
-                )}
-              </div>
-              <div style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1 }}>
-                {syncStatus === "saving" && <span style={{ color: "#5A5550" }}>syncing…</span>}
-                {syncStatus === "saved"  && <span style={{ color: "#28B868" }}>✓ synced</span>}
-                {syncStatus === "error"  && <span style={{ color: "#D04444" }}>sync failed</span>}
-              </div>
+            <div style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1 }}>
+              {syncStatus === "saving" && <span style={{ color: "#5A5550" }}>syncing…</span>}
+              {syncStatus === "saved"  && <span style={{ color: "#28B868" }}>✓ synced</span>}
+              {syncStatus === "error"  && <span style={{ color: "#D04444" }}>sync failed</span>}
             </div>
-          )}
+          </div>
 
           {/* Area Legend */}
           <div style={{ display: "flex", gap: 6, justifyContent: "center", marginBottom: 32, flexWrap: "wrap" }}>
