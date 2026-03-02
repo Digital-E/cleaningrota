@@ -113,17 +113,16 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     });
   });
 
-  // Insert in batches of 10 — catch individual failures so one bad event
-  // doesn't abort the rest of the schedule
-  for (let i = 0; i < eventsToCreate.length; i += 10) {
-    await Promise.all(
-      eventsToCreate.slice(i, i + 10).map(resource =>
-        calendar.events.insert({ calendarId, resource }).catch(err =>
-          console.error("Event insert failed:", resource.summary, err?.message)
-        )
+  // Insert all events in parallel — single round-trip instead of sequential
+  // batches, keeping total function time well within Vercel's 10s limit.
+  // Per-event catch ensures one failure doesn't drop the rest.
+  await Promise.all(
+    eventsToCreate.map(resource =>
+      calendar.events.insert({ calendarId, resource }).catch(err =>
+        console.error("Event insert failed:", resource.summary, err?.message)
       )
-    );
-  }
+    )
+  );
 }
 
 export default async function handler(req, res) {
