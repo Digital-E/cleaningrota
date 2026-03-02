@@ -94,19 +94,23 @@ export default function CleaningRota() {
       .catch(() => { loaded.current = true; });
   }, []);
 
+  const saveState = useCallback((overrideNames = names) => {
+    if (!startDate) return Promise.resolve();
+    setSyncStatus("saving");
+    return fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names: overrideNames, cycleCount, absences, startDate }),
+    })
+      .then(r => { if (r.ok) setSyncStatus("saved"); else setSyncStatus("error"); })
+      .catch(() => setSyncStatus("error"));
+  }, [names, cycleCount, absences, startDate]);
+
   // Auto-save + calendar sync, debounced 2s after any rota change
   useEffect(() => {
     if (!loaded.current || !startDate) return;
     setSyncStatus("saving");
-    const t = setTimeout(() => {
-      fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ names, cycleCount, absences, startDate }),
-      })
-        .then(() => setSyncStatus("saved"))
-        .catch(() => setSyncStatus("error"));
-    }, 2000);
+    const t = setTimeout(() => saveState(), 2000);
     return () => clearTimeout(t);
   }, [names, cycleCount, absences, startDate]);
 
@@ -276,7 +280,7 @@ export default function CleaningRota() {
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: editing ? 16 : 0 }}>
               <span style={{ fontSize: 9, color: "#3A3530", letterSpacing: 4, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace" }}>Flatmates</span>
-              <button className="rota-action-btn" onClick={() => setEditing(!editing)} style={{
+              <button className="rota-action-btn" onClick={() => { if (editing) saveState(); setEditing(!editing); }} style={{
                 background: "none", border: "1px solid #272320", borderRadius: 6,
                 padding: "5px 14px", cursor: "pointer", fontSize: 11,
                 color: "#5A5550", fontFamily: "inherit", letterSpacing: 0.5, transition: "all 0.15s",
