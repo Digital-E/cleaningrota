@@ -55,7 +55,7 @@ function makeCalendarClient() {
   return { calendar: google.calendar({ version: "v3", auth }), calendarId, auth };
 }
 
-async function deleteAllRotaEvents(calendar, calendarId) {
+async function deleteAllRotaEvents(calendar, calendarId, auth) {
   let pageToken;
   const toDelete = [];
   do {
@@ -68,9 +68,45 @@ async function deleteAllRotaEvents(calendar, calendarId) {
     toDelete.push(...(res.data.items || []));
     pageToken = res.data.nextPageToken;
   } while (pageToken);
-  await Promise.all(toDelete.map(e =>
-    calendar.events.delete({ calendarId, eventId: e.id }).catch(() => {})
-  ));
+
+  if (toDelete.length === 0) return;
+  console.log(`Deleting ${toDelete.length} rota events via batch API`);
+
+  const { token } = await auth.getAccessToken();
+  const encodedId = encodeURIComponent(calendarId);
+
+  for (let i = 0; i < toDelete.length; i += 50) {
+    const chunk = toDelete.slice(i, i + 50);
+    const boundary = `rota_del_${Date.now()}`;
+
+    const parts = chunk.map((e, idx) => [
+      `--${boundary}`,
+      `Content-Type: application/http`,
+      `Content-ID: <del${i + idx}>`,
+      ``,
+      `DELETE /calendar/v3/calendars/${encodedId}/events/${e.id}`,
+      ``,
+    ].join("\r\n"));
+
+    const body = parts.join("\r\n") + `\r\n--${boundary}--`;
+
+    const res = await fetch("https://www.googleapis.com/batch/calendar/v3", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": `multipart/mixed; boundary="${boundary}"`,
+      },
+      body,
+    });
+
+    const text = await res.text();
+    if (!res.ok) {
+      console.error(`Batch delete HTTP ${res.status}:`, text.slice(0, 400));
+    } else {
+      const failures = (text.match(/HTTP\/1\.1 [45]\d\d/g) || []).length;
+      if (failures > 0) console.error(`${failures}/${chunk.length} batch deletes failed`);
+    }
+  }
 }
 
 // Send up to 50 event inserts per HTTP request using the Google Batch API,
@@ -125,7 +161,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   const { calendar, calendarId, auth } = client;
 
   // Delete all existing rota events
-  await deleteAllRotaEvents(calendar, calendarId);
+  await deleteAllRotaEvents(calendar, calendarId, auth);
 
   // Build new events
   const baseSchedule = generateBaseSchedule(names, cycleCount);
@@ -187,7 +223,7 @@ export default async function handler(req, res) {
     const client = makeCalendarClient();
     if (client) {
       try {
-        await deleteAllRotaEvents(client.calendar, client.calendarId);
+        await deleteAllRotaEvents(client.calendar, client.calendarId, client.auth);
       } catch (err) {
         console.error("Calendar clear error:", err);
       }
