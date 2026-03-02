@@ -44,22 +44,18 @@ async function syncCalendar({ names, cycleCount, absences, startDate }) {
   }
 }
 
-async function doSync({ names, cycleCount, absences, startDate }) {
+function makeCalendarClient() {
   const calendarId = process.env.GOOGLE_CALENDAR_ID;
-  if (!calendarId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-    console.log("Calendar env vars not set — skipping sync");
-    return;
-  }
-
+  if (!calendarId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) return null;
   const auth = new google.auth.JWT({
     email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
     key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, "\n"),
     scopes: ["https://www.googleapis.com/auth/calendar"],
   });
+  return { calendar: google.calendar({ version: "v3", auth }), calendarId };
+}
 
-  const calendar = google.calendar({ version: "v3", auth });
-
-  // Delete all existing rota events
+async function deleteAllRotaEvents(calendar, calendarId) {
   let pageToken;
   const toDelete = [];
   do {
@@ -72,10 +68,21 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     toDelete.push(...(res.data.items || []));
     pageToken = res.data.nextPageToken;
   } while (pageToken);
-
   await Promise.all(toDelete.map(e =>
     calendar.events.delete({ calendarId, eventId: e.id }).catch(() => {})
   ));
+}
+
+async function doSync({ names, cycleCount, absences, startDate }) {
+  const client = makeCalendarClient();
+  if (!client) {
+    console.log("Calendar env vars not set — skipping sync");
+    return;
+  }
+  const { calendar, calendarId } = client;
+
+  // Delete all existing rota events
+  await deleteAllRotaEvents(calendar, calendarId);
 
   // Build new events
   const baseSchedule = generateBaseSchedule(names, cycleCount);
@@ -135,6 +142,20 @@ export default async function handler(req, res) {
       }
     }
 
+    return res.status(200).json({ ok: true });
+  }
+
+  if (req.method === "DELETE") {
+    await kv.del("rota");
+    await kv.del("rota:sync-lock");
+    const client = makeCalendarClient();
+    if (client) {
+      try {
+        await deleteAllRotaEvents(client.calendar, client.calendarId);
+      } catch (err) {
+        console.error("Calendar clear error:", err);
+      }
+    }
     return res.status(200).json({ ok: true });
   }
 

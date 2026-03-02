@@ -76,6 +76,7 @@ export default function CleaningRota() {
   const [absenceMode, setAbsenceMode] = useState(false);
   const [startDate, setStartDate] = useState(null);
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "saving" | "saved" | "error"
+  const [confirmReset, setConfirmReset] = useState(false);
   const loaded = useRef(false);
   const webcalUrl = import.meta.env.VITE_CALENDAR_WEBCAL_URL;
 
@@ -105,6 +106,22 @@ export default function CleaningRota() {
       .then(r => { if (r.ok) setSyncStatus("saved"); else setSyncStatus("error"); })
       .catch(() => setSyncStatus("error"));
   }, [names, cycleCount, absences, startDate]);
+
+  const resetAll = () => {
+    setSyncStatus("saving");
+    fetch("/api/state", { method: "DELETE" })
+      .then(r => {
+        if (!r.ok) { setSyncStatus("error"); return; }
+        setNames([...FLATMATES_DEFAULT]);
+        setCycleCount(4);
+        setAbsences({});
+        setCurrentWeek(0);
+        setAbsenceMode(false);
+        setConfirmReset(false);
+        setSyncStatus("saved");
+      })
+      .catch(() => setSyncStatus("error"));
+  };
 
   // Auto-save + calendar sync, debounced 2s after any rota change
   useEffect(() => {
@@ -729,6 +746,33 @@ export default function CleaningRota() {
             Absences redistribute chores — areas drop from lowest priority first.<br />
             The fairness ledger tracks extra burden using difficulty points.
           </p>
+
+          {/* Reset */}
+          <div style={{ textAlign: "center", marginTop: 20 }}>
+            {confirmReset ? (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                <span style={{ fontSize: 9, color: "#5A3030", fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5 }}>
+                  Clears all names, absences and calendar events.
+                </span>
+                <button onClick={resetAll} style={{
+                  background: "none", border: "1px solid #481212", borderRadius: 6,
+                  padding: "4px 12px", cursor: "pointer", fontSize: 9,
+                  color: "#D04444", fontFamily: "inherit", letterSpacing: 1,
+                }}>Confirm</button>
+                <button onClick={() => setConfirmReset(false)} style={{
+                  background: "none", border: "1px solid #272320", borderRadius: 6,
+                  padding: "4px 12px", cursor: "pointer", fontSize: 9,
+                  color: "#3A3530", fontFamily: "inherit", letterSpacing: 1,
+                }}>Cancel</button>
+              </div>
+            ) : (
+              <button onClick={() => setConfirmReset(true)} style={{
+                background: "none", border: "none", cursor: "pointer",
+                fontSize: 9, color: "#252220", fontFamily: "'JetBrains Mono', monospace",
+                letterSpacing: 1, textDecoration: "underline", padding: 0,
+              }}>reset all data</button>
+            )}
+          </div>
 
         </div>
       </div>
