@@ -173,8 +173,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
       ? (redistributeChores(weekAssignments, absentList, names)?.assignments ?? weekAssignments)
       : weekAssignments;
 
-    const weekStartStr = addDays(startDate, weekIdx * 7);
-    const weekEndStr = addDays(startDate, weekIdx * 7 + 7);
+    const weekSundayStr = addDays(startDate, weekIdx * 7 + 6);
     const cycleNumber = Math.floor(weekIdx / 5) + 1;
     const weekInCycle = (weekIdx % 5) + 1;
 
@@ -185,8 +184,8 @@ async function doSync({ names, cycleCount, absences, startDate }) {
       eventsToCreate.push({
         summary: `${area} — ${name}`,
         description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5`,
-        start: { date: weekStartStr },
-        end: { date: weekEndStr },
+        start: { dateTime: `${weekSundayStr}T09:00:00`, timeZone: "Europe/London" },
+        end:   { dateTime: `${weekSundayStr}T10:00:00`, timeZone: "Europe/London" },
         extendedProperties: { private: { source: "cleaningrota" } },
       });
     });
