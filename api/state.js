@@ -213,6 +213,13 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   const encodedId = encodeURIComponent(calendarId);
   const matchedIds = new Set();
 
+  // Define sync window: Today minus 1 day -> Today + 29 days (approx 4 weeks)
+  const now = new Date();
+  const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  windowStart.setUTCDate(windowStart.getUTCDate() - 1);
+  const windowEnd = new Date(windowStart);
+  windowEnd.setUTCDate(windowEnd.getUTCDate() + 30);
+
   baseSchedule.forEach((weekAssignments, weekIdx) => {
     const absentList = absences[String(weekIdx)] || [];
     const effective = absentList.length > 0
@@ -220,6 +227,11 @@ async function doSync({ names, cycleCount, absences, startDate }) {
       : weekAssignments;
 
     const weekSundayStr = addDays(startDate, weekIdx * 7 + 6);
+
+    // Filter: Only sync events within the next 4 weeks
+    const eventDate = new Date(`${weekSundayStr}T00:00:00Z`);
+    if (eventDate < windowStart || eventDate > windowEnd) return;
+
     const cycleNumber = Math.floor(weekIdx / 5) + 1;
     const weekInCycle = (weekIdx % 5) + 1;
 
