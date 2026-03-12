@@ -23,8 +23,9 @@ const getMonday = (d) => {
 
 // Returns "2–8 Mar" style range for a given week index relative to startDate
 const weekDate = (weekIdx, startDate) => {
-  const base = startDate ? new Date(startDate) : getMonday(new Date());
-  const start = new Date(base);
+  // Ensure startDate is treated as local time (append T00:00:00) then snap to Monday
+  const base = startDate ? new Date(startDate.includes("T") ? startDate : `${startDate}T00:00:00`) : new Date();
+  const start = getMonday(base);
   start.setDate(start.getDate() + weekIdx * 7);
   const end = new Date(start);
   end.setDate(end.getDate() + 6);
