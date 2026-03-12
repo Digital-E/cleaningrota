@@ -4,14 +4,21 @@ import { AREAS, DIFFICULTY, generateBaseSchedule, redistributeChores } from "./l
 const FLATMATES_DEFAULT = ["Coloc 1", "Coloc 2", "Coloc 3", "Coloc 4", "Coloc 5"];
 
 const AREA_COLORS = {
-  "🍳 Cuisine":       { bg: "#1C1408", border: "#4A3010", text: "#D49030", accent: "#C87820" },
-  "🛁 Salle de bain": { bg: "#081510", border: "#0C3E1E", text: "#28B868", accent: "#1A9050" },
-  "🚽 Toilettes":     { bg: "#190B0B", border: "#481212", text: "#D04444", accent: "#A82828" },
-  "🛋️ Salon":        { bg: "#080D1C", border: "#101E48", text: "#4878C8", accent: "#285898" },
+  "Cuisine":       { bg: "rgba(255, 45, 85, 0.15)", border: "rgba(255, 45, 85, 0.3)", text: "#FF375F", accent: "#FF375F" },
+  "Salle de bain": { bg: "rgba(160, 255, 3, 0.15)", border: "rgba(160, 255, 3, 0.3)", text: "#A0FF03", accent: "#A0FF03" },
+  "Toilettes":     { bg: "rgba(100, 210, 255, 0.15)", border: "rgba(100, 210, 255, 0.3)", text: "#64D2FF", accent: "#64D2FF" },
+  "Salon":         { bg: "rgba(255, 159, 10, 0.15)", border: "rgba(255, 159, 10, 0.3)", text: "#FF9F0A", accent: "#FF9F0A" },
 };
-const BREAK_STYLE =  { bg: "#100B1C", border: "#2C1850", text: "#8860C0", accent: "#6840A0" };
-const ABSENT_STYLE = { bg: "#111010", border: "#1C1A18", text: "#302E2A", accent: "#302E2A" };
-const EXTRA_STYLE =  { bg: "#1A1408", border: "#583C10", text: "#C89030", accent: "#C89030" };
+const BREAK_STYLE =  { bg: "rgba(191, 90, 242, 0.15)", border: "rgba(191, 90, 242, 0.3)", text: "#BF5AF2", accent: "#BF5AF2" }; // Purple
+const ABSENT_STYLE = { bg: "#2C2C2E", border: "#3A3A3C", text: "#98989D", accent: "#8E8E93" }; // System Grey
+const EXTRA_STYLE =  { bg: "rgba(255, 214, 10, 0.15)", border: "rgba(255, 214, 10, 0.3)", text: "#FFD60A", accent: "#FFD60A" }; // Yellow
+
+const AREA_ICONS = {
+  "Cuisine":       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>,
+  "Salle de bain": <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-1C5.5 2.5 5 3 5 4v2"/><path d="M7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-3.3c0-.8-.5-1.5-1.2-1.8l-1.6-.7c-.7-.3-1.2-1-1.2-1.8V9c0-1.7-1.3-3-3-3H9Z"/></svg>,
+  "Toilettes":     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 19v2"/><path d="M18 19v2"/><path d="M3 13h18c.6 0 1 .4 1 1v2c0 1.7-1.3 3-3 3H5c-1.7 0-3-1.3-3-3v-2c0-.6.4-1 1-1Z"/><path d="M7 13V8c0-1.7 1.3-3 3-3h4c1.7 0 3 1.3 3 3v5"/><line x1="12" y1="3" x2="12" y2="5"/></svg>,
+  "Salon":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Z"/><path d="M4 13v7"/><path d="M20 13v7"/></svg>,
+};
 
 const getMonday = (d) => {
   const date = new Date(d);
@@ -34,38 +41,60 @@ const weekDate = (weekIdx, startDate) => {
   return `${fmt(start)}–${fmt(end)}`;
 };
 
+const ActivityRing = ({ progress, color, size = 52, stroke = 5, children }) => {
+  const radius = (size - stroke) / 2;
+  const circumference = radius * 2 * Math.PI;
+  const offset = circumference - (Math.min(Math.abs(progress), 1) * circumference);
+
+  return (
+    <div style={{ position: "relative", width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto" }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", overflow: "visible" }}>
+        <circle cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeWidth={stroke} fill="none" strokeOpacity={0.2} />
+        <circle cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeWidth={stroke} fill="none"
+          strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
+          style={{ transition: "stroke-dashoffset 0.5s ease-out" }}
+        />
+      </svg>
+      <div style={{ position: "absolute", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {children}
+      </div>
+    </div>
+  );
+};
 
 const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
   *, *::before, *::after { box-sizing: border-box; }
   .rota-nav-btn:hover:not(:disabled) {
-    border-color: #C8952A !important;
-    color: #C8952A !important;
-    background: rgba(200,149,42,0.06) !important;
+    background: #3A3A3C !important;
+    color: #FFF !important;
   }
   .rota-action-btn:hover {
-    border-color: #C8952A !important;
-    color: #C8952A !important;
+    background: #3A3A3C !important;
+    color: #FFF !important;
+    border-color: #3A3A3C !important;
   }
   .rota-table-row:hover td {
-    background: rgba(200,149,42,0.03) !important;
+    background: #2C2C2E !important;
   }
   .rota-absence-btn:hover {
-    border-color: #3A3530 !important;
-    color: #8A8278 !important;
+    background: #3A3A3C !important;
+    border-color: #48484A !important;
   }
   .rota-cycle-btn:hover:not(.active) {
-    border-color: #C8952A !important;
-    color: #C8952A !important;
+    background: #3A3A3C !important;
+    color: #FFF !important;
   }
   .rota-mark-btn:hover {
-    border-color: #3A3530 !important;
-    color: #6A6560 !important;
+    background: #2C2C2E !important;
+    border-color: #48484A !important;
   }
   .rota-input:focus {
-    border-color: #3A3228 !important;
+    border-color: #636366 !important;
+    background: #1C1C1E !important;
     outline: none;
   }
+  body { background: #000; font-family: "SF Pro Rounded", "SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 `;
 
 export default function CleaningRota() {
@@ -213,90 +242,80 @@ export default function CleaningRota() {
   const getStyle = (area) => {
     if (area === "🌴 Break") return BREAK_STYLE;
     if (area === "🏠 Absent") return ABSENT_STYLE;
-    return AREA_COLORS[area] || { bg: "#111", border: "#222", text: "#888", accent: "#888" };
+    return AREA_COLORS[area] || { bg: "#1C1C1E", border: "#2C2C2E", text: "#8E8E93", accent: "#8E8E93" };
   };
 
   const cycleNumber = Math.floor(currentWeek / 5) + 1;
   const weekInCycle = (currentWeek % 5) + 1;
   const allAbsentCandidates = names;
+  const accentColor = "#0A84FF"; // Apple System Blue for interactions
 
   return (
     <>
       <style>{CSS}</style>
       <div style={{
         minHeight: "100vh",
-        background: "radial-gradient(ellipse 100% 55% at 50% -5%, #1C1610 0%, #0B0A09 60%)",
-        fontFamily: "'Outfit', sans-serif",
+        background: "#000000",
         padding: "52px 20px 64px",
-        color: "#EAE5DC",
+        color: "#FFFFFF",
       }}>
         <div style={{ maxWidth: 860, margin: "0 auto" }}>
 
           {/* Header */}
-          <div style={{ textAlign: "center", marginBottom: 52 }}>
+          <div style={{ marginBottom: 40 }}>
             <p style={{
-              fontSize: 9, letterSpacing: 7, textTransform: "uppercase",
-              color: "#3A3530", marginBottom: 14,
-              fontFamily: "'JetBrains Mono', monospace", fontWeight: 500,
+              fontSize: 13, fontWeight: 600, textTransform: "uppercase",
+              color: "#8E8E93", marginBottom: 4, letterSpacing: 0.5
             }}>Ménage Coloc</p>
             <h1 style={{
-              fontSize: 60, fontWeight: 300, color: "#EAE5DC",
-              margin: 0, lineHeight: 1,
-              fontFamily: "'Cormorant Garamond', serif", letterSpacing: 3,
+              fontSize: 40, fontWeight: 700, color: "#FFF",
+              margin: 0, letterSpacing: -0.5,
             }}>Le Planning</h1>
-            <div style={{
-              width: 48, height: 1,
-              background: "linear-gradient(90deg, transparent, #C8952A, transparent)",
-              margin: "22px auto 16px",
-            }} />
-            <p style={{ fontSize: 11, color: "#3A3530", margin: 0, letterSpacing: 1.5, fontWeight: 300 }}>
-              5 colocs · 4 zones · rotation équitable
+            <p style={{ fontSize: 15, color: "#8E8E93", marginTop: 6, fontWeight: 400 }}>
+              5 colocs · 4 zones · Rotation équitable
             </p>
           </div>
 
           {/* Sync Panel */}
           <div style={{
-            background: "#111010", borderRadius: 12,
+            background: "#1C1C1E", borderRadius: 12,
             padding: "14px 20px", marginBottom: 28,
-            border: "1px solid #1E1C19",
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               {webcalUrl ? (
                 <div>
-                  <p style={{ fontSize: 9, color: "#3A3530", letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", margin: "0 0 4px" }}>Abonnement Calendrier</p>
-                  <a href={webcalUrl} style={{ fontSize: 11, color: "#C8952A", fontFamily: "'JetBrains Mono', monospace", wordBreak: "break-all", textDecoration: "none" }}>
+                  <p style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase", margin: "0 0 2px" }}>Abonnement</p>
+                  <a href={webcalUrl} style={{ fontSize: 13, color: accentColor, fontWeight: 500, wordBreak: "break-all", textDecoration: "none" }}>
                     {webcalUrl}
                   </a>
                 </div>
               ) : (
-                <p style={{ fontSize: 11, color: "#3A3530", fontFamily: "'JetBrains Mono', monospace", margin: 0 }}>
-                  Ajouter <code style={{ color: "#5A5550" }}>VITE_CALENDAR_WEBCAL_URL</code> pour le lien
+                <p style={{ fontSize: 13, color: "#8E8E93", margin: 0 }}>
+                  Ajouter <code style={{ color: "#636366" }}>VITE_CALENDAR_WEBCAL_URL</code> pour le lien
                 </p>
               )}
             </div>
-            <div style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1 }}>
-              {syncStatus === "saving" && <span style={{ color: "#5A5550" }}>synchro…</span>}
-              {syncStatus === "saved"  && <span style={{ color: "#28B868" }}>✓ synchro</span>}
-              {syncStatus === "error"  && <span style={{ color: "#D04444" }}>{syncErrorMsg ? `échec: ${syncErrorMsg}` : "échec synchro"}</span>}
+            <div style={{ fontSize: 10, letterSpacing: 1 }}>
+              {syncStatus === "saving" && <span style={{ color: "#8E8E93" }}>synchro…</span>}
+              {syncStatus === "saved"  && <span style={{ color: "#32D74B" }}>✓ synchro</span>}
+              {syncStatus === "error"  && <span style={{ color: "#FF453A" }}>{syncErrorMsg ? `échec: ${syncErrorMsg}` : "échec synchro"}</span>}
             </div>
           </div>
 
           {/* Area Legend */}
-          <div style={{ display: "flex", gap: 6, justifyContent: "center", marginBottom: 32, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 32, flexWrap: "wrap" }}>
             {AREAS.map(area => {
               const c = AREA_COLORS[area];
               return (
                 <div key={area} style={{
-                  background: c.bg, border: `1px solid ${c.border}`,
-                  borderRadius: 6, padding: "5px 12px",
-                  fontSize: 11, color: c.text,
+                  background: "#1C1C1E", 
+                  borderRadius: 20, padding: "6px 12px",
+                  fontSize: 13, color: c.text, fontWeight: 500,
                   display: "flex", alignItems: "center", gap: 7,
-                  letterSpacing: 0.3,
                 }}>
-                  <span style={{ fontSize: 14 }}>{area.split(" ")[0]}</span>
-                  <span style={{ opacity: 0.8 }}>{area.split(" ").slice(1).join(" ")}</span>
-                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 8, opacity: 0.4, letterSpacing: 1 }}>{"★".repeat(DIFFICULTY[area])}</span>
+                  {AREA_ICONS[area]}
+                  <span>{area}</span>
                 </div>
               );
             })}
@@ -304,16 +323,15 @@ export default function CleaningRota() {
 
           {/* Names Editor */}
           <div style={{
-            background: "#111010", borderRadius: 12,
+            background: "#1C1C1E", borderRadius: 12,
             padding: "20px 24px", marginBottom: 12,
-            border: "1px solid #1E1C19",
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: editing ? 16 : 0 }}>
-              <span style={{ fontSize: 9, color: "#3A3530", letterSpacing: 4, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace" }}>Colocs</span>
+              <span style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase" }}>Colocs</span>
               <button className="rota-action-btn" onClick={() => { if (editing) saveState(); setEditing(!editing); }} style={{
-                background: "none", border: "1px solid #272320", borderRadius: 6,
-                padding: "5px 14px", cursor: "pointer", fontSize: 11,
-                color: "#5A5550", fontFamily: "inherit", letterSpacing: 0.5, transition: "all 0.15s",
+                background: "#2C2C2E", border: "none", borderRadius: 14,
+                padding: "4px 12px", cursor: "pointer", fontSize: 13, fontWeight: 500,
+                color: accentColor, fontFamily: "inherit", transition: "all 0.1s",
               }}>{editing ? "Terminé" : "Modifier"}</button>
             </div>
             {editing ? (
@@ -323,9 +341,9 @@ export default function CleaningRota() {
                     className="rota-input"
                     style={{
                       flex: "1 1 140px", padding: "9px 14px",
-                      border: "1px solid #272320", borderRadius: 8,
+                      border: "1px solid #3A3A3C", borderRadius: 12,
                       fontSize: 14, fontFamily: "inherit",
-                      background: "#181614", color: "#EAE5DC",
+                      background: "#000", color: "#FFF",
                       transition: "border-color 0.15s",
                     }} />
                 ))}
@@ -334,9 +352,9 @@ export default function CleaningRota() {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
                 {names.map((name, i) => (
                   <span key={i} style={{
-                    background: "#181614", border: "1px solid #222018",
-                    padding: "4px 12px", borderRadius: 20,
-                    fontSize: 13, color: "#6A6560", letterSpacing: 0.3,
+                    background: "#000",
+                    padding: "6px 14px", borderRadius: 20,
+                    fontSize: 15, fontWeight: 500, color: "#FFF",
                   }}>{name}</span>
                 ))}
               </div>
@@ -345,34 +363,33 @@ export default function CleaningRota() {
 
           {/* Week Navigator */}
           <div style={{
-            background: "#111010", borderRadius: 12,
-            padding: "28px", marginBottom: 12,
-            border: "1px solid #1E1C19",
+            background: "#1C1C1E", borderRadius: 12,
+            padding: "24px 20px", marginBottom: 12,
             display: "flex", alignItems: "center", justifyContent: "space-between",
           }}>
             <button className="rota-nav-btn"
               onClick={() => { setCurrentWeek(Math.max(0, currentWeek - 1)); setAbsenceMode(false); }}
               disabled={currentWeek === 0}
               style={{
-                background: "none", border: "1px solid #272320", borderRadius: 8,
-                padding: "10px 20px", cursor: currentWeek === 0 ? "default" : "pointer",
-                fontSize: 18, color: currentWeek === 0 ? "#222018" : "#5A5550",
+                background: "#2C2C2E", border: "none", borderRadius: "50%",
+                width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center",
+                cursor: currentWeek === 0 ? "default" : "pointer",
+                fontSize: 18, color: currentWeek === 0 ? "#48484A" : accentColor,
                 fontFamily: "inherit", transition: "all 0.15s",
               }}>←</button>
 
             <div style={{ textAlign: "center" }}>
               <div style={{
-                fontSize: 52, fontWeight: 300, color: "#EAE5DC",
-                fontFamily: "'Cormorant Garamond', serif",
-                lineHeight: 1, letterSpacing: 2,
+                fontSize: 32, fontWeight: 700, color: "#FFF",
+                lineHeight: 1, letterSpacing: -0.5,
               }}>Semaine {currentWeek + 1}</div>
               <div style={{
-                fontSize: 9, color: "#C8952A", letterSpacing: 4,
-                marginTop: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 500,
-              }}>CYCLE {cycleNumber} · SEMAINE {weekInCycle} SUR 5</div>
+                fontSize: 12, color: "#FF9F0A", textTransform: "uppercase",
+                marginTop: 6, fontWeight: 600, letterSpacing: 0.5
+              }}>Cycle {cycleNumber} · Semaine {weekInCycle} / 5</div>
               <div style={{
-                fontSize: 11, color: "#3A3530", letterSpacing: 0.5,
-                marginTop: 5, fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 15, color: "#8E8E93",
+                marginTop: 4, fontWeight: 400
               }}>{weekDate(currentWeek, startDate)}</div>
             </div>
 
@@ -380,9 +397,10 @@ export default function CleaningRota() {
               onClick={() => { setCurrentWeek(Math.min(totalWeeks - 1, currentWeek + 1)); setAbsenceMode(false); }}
               disabled={currentWeek === totalWeeks - 1}
               style={{
-                background: "none", border: "1px solid #272320", borderRadius: 8,
-                padding: "10px 20px", cursor: currentWeek === totalWeeks - 1 ? "default" : "pointer",
-                fontSize: 18, color: currentWeek === totalWeeks - 1 ? "#222018" : "#5A5550",
+                background: "#2C2C2E", border: "none", borderRadius: "50%",
+                width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center",
+                cursor: currentWeek === totalWeeks - 1 ? "default" : "pointer",
+                fontSize: 18, color: currentWeek === totalWeeks - 1 ? "#48484A" : accentColor,
                 fontFamily: "inherit", transition: "all 0.15s",
               }}>→</button>
           </div>
@@ -390,35 +408,34 @@ export default function CleaningRota() {
           {/* Redistribution Banner */}
           {currentRedist && (
             <div style={{
-              background: "#171208",
-              border: "1px solid #4A3010",
-              borderLeft: "3px solid #C8952A",
+              background: "rgba(255, 159, 10, 0.1)",
+              borderLeft: "4px solid #FF9F0A",
               borderRadius: 10, padding: "14px 20px", marginBottom: 12,
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{
-                    fontSize: 10, color: "#C8952A", letterSpacing: 2,
-                    fontFamily: "'JetBrains Mono', monospace", marginBottom: 7,
+                    fontSize: 11, color: "#FF9F0A", fontWeight: 600,
+                    textTransform: "uppercase", marginBottom: 6,
                   }}>
                     ⚡ {currentAbsent.length} ABSENT(S) ({currentAbsent.join(", ")}) — REDISTRIBUÉ
                   </div>
-                  <div style={{ fontSize: 12, color: "#5A5040", lineHeight: 1.8 }}>
+                  <div style={{ fontSize: 13, color: "#D1D1D6", lineHeight: 1.5 }}>
                     {currentRedist.skippedAreas.length > 0 && (
-                      <span>Sauté : {currentRedist.skippedAreas.map(a => a.split(" ").slice(1).join(" ")).join(", ")}. </span>
+                      <span>Sauté : {currentRedist.skippedAreas.join(", ")}. </span>
                     )}
                     {Object.entries(currentRedist.extraDuties).filter(([, d]) => d.type === "called_in").map(([person, d]) => (
-                      <span key={person}><span style={{ color: "#C8B090" }}>{person}</span> appelé en renfort → {d.area}. </span>
+                      <span key={person}><span style={{ color: "#FFF", fontWeight: 600 }}>{person}</span> appelé en renfort → {d.area}. </span>
                     ))}
                     {Object.entries(currentRedist.extraDuties).filter(([, d]) => d.type === "upgraded").map(([person, d]) => (
-                      <span key={person}><span style={{ color: "#C8B090" }}>{person}</span> passe à {d.area}. </span>
+                      <span key={person}><span style={{ color: "#FFF", fontWeight: 600 }}>{person}</span> passe à {d.area}. </span>
                     ))}
                   </div>
                 </div>
                 <button className="rota-action-btn" onClick={() => clearAllAbsences(currentWeek)} style={{
-                  background: "none", border: "1px solid #4A3010",
-                  borderRadius: 6, padding: "4px 12px", cursor: "pointer",
-                  fontSize: 10, color: "#5A5040", fontFamily: "inherit",
+                  background: "#2C2C2E", border: "none",
+                  borderRadius: 14, padding: "4px 12px", cursor: "pointer",
+                  fontSize: 11, color: "#FF9F0A", fontWeight: 600,
                   whiteSpace: "nowrap", transition: "all 0.15s",
                 }}>Effacer</button>
               </div>
@@ -447,22 +464,21 @@ export default function CleaningRota() {
 
               return (
                 <div key={name} style={{
-                  background: "#111010",
-                  border: "1px solid #1E1C19",
-                  borderLeft: `3px solid ${isAbsent ? "#1C1A17" : hasExtra ? EXTRA_STYLE.accent : primarySt.accent}`,
+                  background: "#1C1C1E",
+                  borderLeft: `4px solid ${isAbsent ? "#3A3A3C" : hasExtra ? EXTRA_STYLE.accent : primarySt.accent}`,
                   borderRadius: 10, padding: "14px 20px",
                   display: "flex", justifyContent: "space-between", alignItems: "center",
                   opacity: isAbsent ? 0.3 : 1,
                   transition: "opacity 0.2s",
                 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 15, color: "#D8D0C4", fontWeight: 400, letterSpacing: 0.3 }}>{name}</span>
+                    <span style={{ fontSize: 17, color: "#FFF", fontWeight: 600 }}>{name}</span>
                     {wasCalledIn && (
                       <span style={{
                         fontSize: 8, color: "#C89030",
                         background: "rgba(200,144,48,0.1)", border: "1px solid #4A3010",
                         padding: "2px 7px", borderRadius: 4,
-                        fontFamily: "'JetBrains Mono', monospace", letterSpacing: 2,
+                        fontWeight: 700, letterSpacing: 0.5,
                       }}>RENFORT</span>
                     )}
                     {wasUpgraded && (
@@ -470,15 +486,15 @@ export default function CleaningRota() {
                         fontSize: 8, color: "#C89030",
                         background: "rgba(200,144,48,0.1)", border: "1px solid #4A3010",
                         padding: "2px 7px", borderRadius: 4,
-                        fontFamily: "'JetBrains Mono', monospace", letterSpacing: 2,
+                        fontWeight: 700, letterSpacing: 0.5,
                       }}>PROMU</span>
                     )}
                     {wasReassigned && (
                       <span style={{
-                        fontSize: 8, color: "#3A3530",
-                        background: "rgba(58,53,48,0.2)", border: "1px solid #272320",
+                        fontSize: 8, color: "#8E8E93",
+                        background: "#2C2C2E",
                         padding: "2px 7px", borderRadius: 4,
-                        fontFamily: "'JetBrains Mono', monospace", letterSpacing: 2,
+                        fontWeight: 700, letterSpacing: 0.5,
                       }}>DÉPLACÉ</span>
                     )}
                   </div>
@@ -486,24 +502,16 @@ export default function CleaningRota() {
                     {areas.map((area, idx) => {
                       const st = getStyle(area);
                       const diff = DIFFICULTY[area];
+                      const icon = AREA_ICONS[area];
                       return (
                         <div key={idx} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          {diff && !isBreak && !isAbsent && (
-                            <span style={{
-                              fontSize: 8, color: st.text, opacity: 0.3,
-                              fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1,
-                            }}>{"★".repeat(diff)}</span>
-                          )}
                           <span style={{
-                            fontSize: 13,
-                            color: isAbsent ? "#252320" : st.text,
+                            fontSize: 13, fontWeight: 600,
+                            color: isAbsent ? "#48484A" : st.text,
                             fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
-                            fontWeight: (isBreak || isAbsent) ? 300 : 400,
                             background: isAbsent ? "transparent" : st.bg,
-                            border: `1px solid ${isAbsent ? "transparent" : st.border}`,
-                            padding: "3px 14px", borderRadius: 20,
-                            letterSpacing: 0.3,
-                          }}>{area}</span>
+                            padding: "6px 12px", borderRadius: 12, display: "flex", alignItems: "center", gap: 6
+                          }}>{icon}{area}</span>
                         </div>
                       );
                     })}
@@ -515,26 +523,25 @@ export default function CleaningRota() {
 
           {/* Absence UI */}
           <div style={{
-            background: "#111010", borderRadius: 12,
+            background: "#1C1C1E", borderRadius: 12,
             padding: "18px 24px", marginBottom: 12,
-            border: "1px solid #1E1C19",
           }}>
             {!absenceMode ? (
               <button className="rota-mark-btn" onClick={() => setAbsenceMode(true)} style={{
                 width: "100%", background: "none",
-                border: "1px dashed #232018",
-                borderRadius: 8, padding: "14px", cursor: "pointer",
-                fontSize: 12, color: "#3A3530", fontFamily: "inherit",
+                border: "1px dashed #3A3A3C",
+                borderRadius: 12, padding: "14px", cursor: "pointer",
+                fontSize: 14, color: accentColor, fontWeight: 500, fontFamily: "inherit",
                 transition: "all 0.15s", letterSpacing: 0.5,
               }}>Gérer les absences cette semaine</button>
             ) : (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <span style={{ fontSize: 9, color: "#3A3530", letterSpacing: 4, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace" }}>Basculer absent</span>
+                  <span style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase" }}>Basculer absent</span>
                   <button className="rota-action-btn" onClick={() => setAbsenceMode(false)} style={{
-                    background: "none", border: "1px solid #272320", borderRadius: 6,
-                    padding: "4px 12px", cursor: "pointer", fontSize: 11,
-                    color: "#5A5550", fontFamily: "inherit", transition: "all 0.15s",
+                    background: "#2C2C2E", border: "none", borderRadius: 14,
+                    padding: "4px 12px", cursor: "pointer", fontSize: 13,
+                    color: accentColor, fontFamily: "inherit", transition: "all 0.15s",
                   }}>Terminé</button>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -544,21 +551,21 @@ export default function CleaningRota() {
                     const isOnBreak = origArea === "🌴 Pause";
                     return (
                       <button key={name} className="rota-absence-btn" onClick={() => toggleAbsent(name)} style={{
-                        padding: "10px 16px", borderRadius: 8,
-                        border: isMarked ? "1px solid #481212" : "1px solid #232018",
-                        background: isMarked ? "#190B0B" : "#181614",
-                        cursor: "pointer", fontSize: 13,
+                        padding: "10px 16px", borderRadius: 12,
+                        border: isMarked ? "1px solid #FF453A" : "1px solid #3A3A3C",
+                        background: isMarked ? "rgba(255, 69, 58, 0.1)" : "#2C2C2E",
+                        cursor: "pointer", fontSize: 15, fontWeight: 500,
                         fontFamily: "inherit",
-                        color: isMarked ? "#D04444" : "#4A4540",
+                        color: isMarked ? "#FF453A" : "#8E8E93",
                         transition: "all 0.15s", textAlign: "left",
                       }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 9, fontFamily: "'JetBrains Mono', monospace", opacity: 0.6 }}>
+                          <span style={{ fontSize: 9, opacity: 0.6 }}>
                             {isMarked ? "✕" : "○"}
                           </span>
                           {name}
                         </div>
-                        <div style={{ fontSize: 10, color: isMarked ? "#5A1818" : "#2A2820", marginTop: 3, letterSpacing: 0.3 }}>
+                        <div style={{ fontSize: 11, color: isMarked ? "#FF453A" : "#636366", marginTop: 3, opacity: 0.8 }}>
                           {isOnBreak ? "en pause" : origArea}
                         </div>
                       </button>
@@ -568,10 +575,8 @@ export default function CleaningRota() {
                 {currentAbsent.length > 0 && (
                   <div style={{
                     marginTop: 12, padding: "9px 14px",
-                    background: "#171208", borderRadius: 7,
-                    border: "1px solid #4A3010",
-                    fontSize: 10, color: "#C8952A",
-                    fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5,
+                    background: "rgba(255, 159, 10, 0.1)", borderRadius: 7,
+                    fontSize: 12, color: "#FF9F0A", fontWeight: 500,
                   }}>
                     {(() => {
                       const present = names.filter(n => !currentAbsent.includes(n)).length;
@@ -588,13 +593,12 @@ export default function CleaningRota() {
           {/* Fairness Ledger */}
           {hasAnyAbsences && (
             <div style={{
-              background: "#111010", borderRadius: 12,
+              background: "#1C1C1E", borderRadius: 12,
               padding: "20px 24px", marginBottom: 12,
-              border: "1px solid #1E1C19",
             }}>
               <div style={{ marginBottom: 16 }}>
-                <span style={{ fontSize: 9, color: "#3A3530", letterSpacing: 4, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace" }}>Registre d'Équité</span>
-                <p style={{ fontSize: 10, color: "#2A2820", margin: "5px 0 0", letterSpacing: 0.5, fontFamily: "'JetBrains Mono', monospace" }}>
+                <span style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase" }}>Registre d'Équité</span>
+                <p style={{ fontSize: 12, color: "#636366", margin: "5px 0 0" }}>
                   Cuisine ★★★★ · Salle de bain ★★★ · Toilettes ★★ · Salon ★
                 </p>
               </div>
@@ -602,43 +606,46 @@ export default function CleaningRota() {
                 {names.map(name => {
                   const data = fairnessLedger[name];
                   const netScore = data.totalDifficulty - (data.absences * 2);
-                  const accentColor = netScore > 0 ? "#28B868" : netScore < 0 ? "#D04444" : "#3A3530";
-                  const borderColor = netScore > 0 ? "#0C3E1E" : netScore < 0 ? "#481212" : "#1E1C19";
+                  const accent = netScore > 0 ? "#32D74B" : netScore < 0 ? "#FF453A" : "#8E8E93";
+                  const border = netScore > 0 ? "rgba(50, 215, 75, 0.3)" : netScore < 0 ? "rgba(255, 69, 58, 0.3)" : "#3A3A3C";
+                  const progress = Math.min(Math.abs(netScore) / 10, 1); // 10 points = 100% ring
+
                   return (
                     <div key={name} style={{
-                      background: "#181614", border: `1px solid ${borderColor}`,
-                      borderRadius: 8, padding: "14px", textAlign: "center",
+                      border: `1px solid ${border}`,
+                      borderRadius: 12, padding: "14px", textAlign: "center",
                     }}>
                       <div style={{
-                        fontSize: 12, color: "#6A6560", marginBottom: 10,
+                        fontSize: 13, fontWeight: 600, color: "#FFF", marginBottom: 10,
                         whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                        letterSpacing: 0.3,
                       }}>{name}</div>
-                      <div style={{ display: "flex", justifyContent: "center", gap: 12, fontSize: 10, color: "#3A3530", marginBottom: 10 }}>
+
+                      <div style={{ marginBottom: 12 }}>
+                        <ActivityRing progress={progress} color={accent}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#FFF", letterSpacing: -0.5 }}>
+                            {netScore > 0 ? "+" : ""}{netScore}
+                          </span>
+                        </ActivityRing>
+                      </div>
+
+                      <div style={{ display: "flex", justifyContent: "center", gap: 12, fontSize: 10, color: "#8E8E93", marginBottom: 10 }}>
                         <div>
                           <div style={{
-                            fontFamily: "'JetBrains Mono', monospace", fontSize: 20, fontWeight: 500,
-                            color: data.extraShifts > 0 ? "#28B868" : "#2A2820",
+                            fontSize: 20, fontWeight: 600,
+                            color: data.extraShifts > 0 ? "#32D74B" : "#3A3A3C",
                             lineHeight: 1, marginBottom: 4,
                           }}>{data.extraShifts}</div>
                           <div style={{ letterSpacing: 0.5 }}>extra</div>
                         </div>
-                        <div style={{ width: 1, background: "#1E1C19" }} />
+                        <div style={{ width: 1, background: "#3A3A3C" }} />
                         <div>
                           <div style={{
-                            fontFamily: "'JetBrains Mono', monospace", fontSize: 20, fontWeight: 500,
-                            color: data.absences > 0 ? "#D04444" : "#2A2820",
+                            fontSize: 20, fontWeight: 600,
+                            color: data.absences > 0 ? "#FF453A" : "#3A3A3C",
                             lineHeight: 1, marginBottom: 4,
                           }}>{data.absences}</div>
                           <div style={{ letterSpacing: 0.5 }}>absences</div>
                         </div>
-                      </div>
-                      <div style={{
-                        fontSize: 9, color: accentColor,
-                        fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1,
-                        borderTop: `1px solid ${borderColor}`, paddingTop: 8,
-                      }}>
-                        {netScore > 0 ? "+" : ""}{netScore} pts
                       </div>
                     </div>
                   );
@@ -649,30 +656,27 @@ export default function CleaningRota() {
 
           {/* Full Schedule Table */}
           <div style={{
-            background: "#111010", borderRadius: 12,
+            background: "#1C1C1E", borderRadius: 12,
             padding: "20px 24px",
-            border: "1px solid #1E1C19", overflowX: "auto",
+            overflowX: "auto",
           }}>
             <p style={{
-              fontSize: 9, letterSpacing: 4, textTransform: "uppercase",
-              color: "#3A3530", marginBottom: 16, marginTop: 0,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: 11, fontWeight: 600, textTransform: "uppercase",
+              color: "#8E8E93", marginBottom: 16, marginTop: 0,
             }}>Planning Complet — {totalWeeks} Semaines</p>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr>
                   <th style={{
                     textAlign: "left", padding: "8px 12px 10px",
-                    borderBottom: "1px solid #1E1C19",
-                    color: "#3A3530", fontWeight: 500, fontSize: 8,
-                    fontFamily: "'JetBrains Mono', monospace", letterSpacing: 2,
+                    borderBottom: "1px solid #3A3A3C",
+                    color: "#8E8E93", fontWeight: 600, fontSize: 10,
                   }}>SEM</th>
                   {names.map(name => (
                     <th key={name} style={{
                       textAlign: "center", padding: "8px 4px 10px",
-                      borderBottom: "1px solid #1E1C19",
-                      color: "#3A3530", fontWeight: 500, fontSize: 8,
-                      fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1.5,
+                      borderBottom: "1px solid #3A3A3C",
+                      color: "#8E8E93", fontWeight: 600, fontSize: 10,
                     }}>{name.toUpperCase().substring(0, 9)}</th>
                   ))}
                 </tr>
@@ -689,22 +693,21 @@ export default function CleaningRota() {
                       onClick={() => { setCurrentWeek(weekIdx); setAbsenceMode(false); }}
                       style={{
                         cursor: "pointer",
-                        borderTop: isCycleBoundary ? "1px solid #272320" : "none",
+                        borderTop: isCycleBoundary ? "1px solid #3A3A3C" : "none",
                       }}>
                       <td style={{
-                        padding: "7px 12px", borderBottom: "1px solid #161412",
-                        borderLeft: isCurrentRow ? "2px solid #C8952A" : "2px solid transparent",
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: isCurrentRow ? 500 : 400,
-                        color: isCurrentRow ? "#C8952A" : "#3A3530",
+                        padding: "7px 12px", borderBottom: "1px solid #2C2C2E",
+                        borderLeft: isCurrentRow ? "3px solid #0A84FF" : "3px solid transparent",
+                        fontWeight: isCurrentRow ? 600 : 500,
+                        color: isCurrentRow ? "#FFF" : "#8E8E93",
                         fontSize: 11, whiteSpace: "nowrap",
-                        background: isCurrentRow ? "rgba(200,149,42,0.05)" : "transparent",
+                        background: isCurrentRow ? "rgba(10, 132, 255, 0.1)" : "transparent",
                       }}>
                         {weekIdx + 1}
-                        {hasAbsence && <span style={{ color: "#C8952A", marginLeft: 3, fontSize: 10, opacity: 0.6 }}>⚡</span>}
+                        {hasAbsence && <span style={{ color: "#FF9F0A", marginLeft: 3, fontSize: 10 }}>⚡</span>}
                         <div style={{
-                          fontSize: 9, fontWeight: 400, marginTop: 2, letterSpacing: 0.2,
-                          color: isCurrentRow ? "#7A6030" : "#252220",
+                          fontSize: 10, fontWeight: 400, marginTop: 2,
+                          color: isCurrentRow ? "#64D2FF" : "#636366",
                         }}>{weekDate(weekIdx, startDate)}</div>
                       </td>
                       {names.map(name => {
@@ -718,27 +721,26 @@ export default function CleaningRota() {
                         
                         return (
                           <td key={name} style={{
-                            padding: "7px 3px", borderBottom: "1px solid #161412",
+                            padding: "7px 3px", borderBottom: "1px solid #2C2C2E",
                             textAlign: "center",
-                            background: isCurrentRow ? "rgba(200,149,42,0.03)" : "transparent",
+                            background: isCurrentRow ? "rgba(10, 132, 255, 0.05)" : "transparent",
                           }}>
                             {areas.map((area, idx) => {
                               const st = getStyle(area);
+                              const icon = AREA_ICONS[area];
                               return (
                                 <span key={idx} style={{
                                   display: "inline-block",
-                                  background: isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.bg : st.bg,
-                                  color: isAbsent ? "#201E1C" : hasExtra ? EXTRA_STYLE.text : st.text,
-                                  padding: "2px 6px", borderRadius: 4, fontSize: 9,
-                                  fontWeight: (isBreak || isAbsent) ? 300 : 400,
+                                  background: isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.bg : st.bg || "#333",
+                                  color: isAbsent ? "#636366" : hasExtra ? EXTRA_STYLE.text : st.text || "#FFF",
+                                  padding: "3px 8px", borderRadius: 6, fontSize: 10,
+                                  fontWeight: (isBreak || isAbsent) ? 400 : 600,
                                   fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
-                                  border: `1px solid ${isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.border : st.border}`,
                                   whiteSpace: "nowrap",
                                   textDecoration: isAbsent ? "line-through" : "none",
-                                  letterSpacing: 0.2,
-                                  margin: "0 2px",
+                                  margin: "0 2px", display: "inline-flex", alignItems: "center", gap: 4
                                 }}>
-                                  {isAbsent ? "Absent" : isBreak ? "Pause" : area.replace(/^..\s/, "")}
+                                  {icon}{isAbsent ? "Absent" : isBreak ? "Pause" : area}
                                 </span>
                               );
                             })}
@@ -754,27 +756,26 @@ export default function CleaningRota() {
 
           {/* Cycle Count */}
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 8, color: "#2A2820", fontFamily: "'JetBrains Mono', monospace", letterSpacing: 4 }}>CYCLES</span>
+            <span style={{ fontSize: 10, color: "#636366", fontWeight: 600, letterSpacing: 1 }}>CYCLES</span>
             {[2, 4, 6, 8].map(n => (
               <button key={n}
                 className={`rota-cycle-btn${cycleCount === n ? " active" : ""}`}
                 onClick={() => { setCycleCount(n); setCurrentWeek(Math.min(currentWeek, n * 5 - 1)); }}
                 style={{
-                  background: cycleCount === n ? "#C8952A" : "none",
-                  color: cycleCount === n ? "#0B0A09" : "#3A3530",
-                  border: `1px solid ${cycleCount === n ? "#C8952A" : "#232018"}`,
-                  borderRadius: 6, padding: "5px 13px",
-                  cursor: "pointer", fontSize: 12,
-                  fontFamily: "inherit", fontWeight: cycleCount === n ? 500 : 400,
+                  background: cycleCount === n ? "#FFF" : "#1C1C1E",
+                  color: cycleCount === n ? "#000" : "#8E8E93",
+                  border: "none",
+                  borderRadius: 14, padding: "6px 14px",
+                  cursor: "pointer", fontSize: 13,
+                  fontWeight: 600,
                   transition: "all 0.15s",
                 }}>{n}</button>
             ))}
           </div>
 
           <p style={{
-            textAlign: "center", fontSize: 9, color: "#252220",
-            marginTop: 36, lineHeight: 2.2, letterSpacing: 1,
-            fontFamily: "'JetBrains Mono', monospace",
+            textAlign: "center", fontSize: 13, color: "#636366",
+            marginTop: 40, lineHeight: 1.6, maxWidth: 600, marginInline: "auto"
           }}>
             Chaque cycle de 5 semaines : chacun fait toutes les zones et a une semaine de pause.<br />
             Les absences redistribuent les tâches — les zones prioritaires restent couvertes.<br />
@@ -782,29 +783,29 @@ export default function CleaningRota() {
           </p>
 
           {/* Reset */}
-          <div style={{ textAlign: "center", marginTop: 20 }}>
+          <div style={{ textAlign: "center", marginTop: 24, paddingBottom: 40 }}>
             {confirmReset ? (
               <div style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-                <span style={{ fontSize: 9, color: "#5A3030", fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5 }}>
-                  Efface tous les noms, absences et événements calendrier.
+                <span style={{ fontSize: 12, color: "#FF453A" }}>
+                  Effacer toutes les données ?
                 </span>
                 <button onClick={resetAll} style={{
-                  background: "none", border: "1px solid #481212", borderRadius: 6,
-                  padding: "4px 12px", cursor: "pointer", fontSize: 9,
-                  color: "#D04444", fontFamily: "inherit", letterSpacing: 1,
+                  background: "#FF453A", border: "none", borderRadius: 14,
+                  padding: "6px 16px", cursor: "pointer", fontSize: 12,
+                  color: "#FFF", fontWeight: 600,
                 }}>Confirmer</button>
                 <button onClick={() => setConfirmReset(false)} style={{
-                  background: "none", border: "1px solid #272320", borderRadius: 6,
-                  padding: "4px 12px", cursor: "pointer", fontSize: 9,
-                  color: "#3A3530", fontFamily: "inherit", letterSpacing: 1,
+                  background: "#2C2C2E", border: "none", borderRadius: 14,
+                  padding: "6px 16px", cursor: "pointer", fontSize: 12,
+                  color: "#FFF", fontWeight: 600,
                 }}>Annuler</button>
               </div>
             ) : (
               <button onClick={() => setConfirmReset(true)} style={{
                 background: "none", border: "none", cursor: "pointer",
-                fontSize: 9, color: "#252220", fontFamily: "'JetBrains Mono', monospace",
-                letterSpacing: 1, textDecoration: "underline", padding: 0,
-              }}>réinitialiser tout</button>
+                fontSize: 12, color: "#636366",
+                textDecoration: "underline", padding: 0,
+              }}>Réinitialiser tout</button>
             )}
           </div>
 

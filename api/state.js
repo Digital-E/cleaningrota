@@ -224,9 +224,9 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   // Define sync window: Today minus 1 day -> Today + 29 days (approx 4 weeks)
   const now = new Date();
   const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  windowStart.setUTCDate(windowStart.getUTCDate() - 1);
   const windowEnd = new Date(windowStart);
   windowEnd.setUTCDate(windowEnd.getUTCDate() + 30);
+  windowStart.setUTCDate(windowStart.getUTCDate() - 7);
 
   baseSchedule.forEach((weekAssignments, weekIdx) => {
     const absentList = absences[String(weekIdx)] || [];
