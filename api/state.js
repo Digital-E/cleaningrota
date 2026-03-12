@@ -226,10 +226,10 @@ async function doSync({ names, cycleCount, absences, startDate }) {
       ? (redistributeChores(weekAssignments, absentList, names)?.assignments ?? weekAssignments)
       : weekAssignments;
 
-    const weekSundayStr = addDays(startDate, weekIdx * 7 + 6);
+    const weekMondayStr = addDays(startDate, weekIdx * 7);
 
     // Filter: Only sync events within the next 4 weeks
-    const eventDate = new Date(`${weekSundayStr}T00:00:00Z`);
+    const eventDate = new Date(`${weekMondayStr}T00:00:00Z`);
     if (eventDate < windowStart || eventDate > windowEnd) return;
 
     const cycleNumber = Math.floor(weekIdx / 5) + 1;
@@ -249,12 +249,12 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     const resource = {
       summary: "Cleaning Rota",
       description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5\n\n${descriptionLines.join("\n")}`,
-      start: { dateTime: `${weekSundayStr}T09:00:00`, timeZone: "Europe/London" },
-      end:   { dateTime: `${weekSundayStr}T10:00:00`, timeZone: "Europe/London" },
+      start: { dateTime: `${weekMondayStr}T09:00:00`, timeZone: "Europe/London" },
+      end:   { dateTime: `${weekMondayStr}T10:00:00`, timeZone: "Europe/London" },
       extendedProperties: { private: { source: "cleaningrota" } },
     };
 
-    const key = `${weekSundayStr}_ALL`;
+    const key = `${weekMondayStr}_ALL`;
     const existing = existingMap.get(key);
 
     if (existing) {
