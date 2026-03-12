@@ -207,7 +207,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   const existingMap = new Map();
   existingEvents.forEach(e => {
     const date = (e.start.dateTime || e.start.date || "").split("T")[0];
-    if (e.summary === "Cleaning Rota") {
+    if (e.summary === "Cleaning Rota" || (e.summary && e.summary.startsWith("🧹🧼🫧 Ménage Semaine"))) {
       existingMap.set(`${date}_ALL`, e);
     } else {
       const name = (e.summary || "").split(" — ")[1];
@@ -253,9 +253,14 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
     if (Object.keys(assignedMap).length === 0) return;
 
+    const monDate = new Date(`${weekMondayStr}T00:00:00Z`);
+    const sunDate = new Date(monDate);
+    sunDate.setUTCDate(monDate.getUTCDate() + 6);
+    const fmt = (d) => `${String(d.getUTCDate()).padStart(2, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+
     const descriptionLines = AREAS.map(area => assignedMap[area] ? `${area}: ${assignedMap[area]}` : null).filter(Boolean);
     const resource = {
-      summary: "Cleaning Rota",
+      summary: `🧹🧼🫧 Ménage Semaine du ${fmt(monDate)} au ${fmt(sunDate)}`,
       description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5\n\n${descriptionLines.join("\n")}`,
       start: { dateTime: `${weekMondayStr}T09:00:00`, timeZone: "Europe/London" },
       end:   { dateTime: `${weekMondayStr}T10:00:00`, timeZone: "Europe/London" },
