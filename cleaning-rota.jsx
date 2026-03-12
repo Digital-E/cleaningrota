@@ -9,7 +9,7 @@ const AREA_COLORS = {
   "Toilettes":     { bg: "rgba(100, 210, 255, 0.15)", border: "rgba(100, 210, 255, 0.3)", text: "#64D2FF", accent: "#64D2FF" },
   "Salon":         { bg: "rgba(255, 159, 10, 0.15)", border: "rgba(255, 159, 10, 0.3)", text: "#FF9F0A", accent: "#FF9F0A" },
 };
-const BREAK_STYLE =  { bg: "rgba(191, 90, 242, 0.15)", border: "rgba(191, 90, 242, 0.3)", text: "#BF5AF2", accent: "#BF5AF2" }; // Purple
+const BREAK_STYLE =  { bg: "#2C2C2E", border: "#3A3A3C", text: "#98989D", accent: "#8E8E93" }; // System Grey
 const ABSENT_STYLE = { bg: "#2C2C2E", border: "#3A3A3C", text: "#98989D", accent: "#8E8E93" }; // System Grey
 const EXTRA_STYLE =  { bg: "rgba(255, 214, 10, 0.15)", border: "rgba(255, 214, 10, 0.3)", text: "#FFD60A", accent: "#FFD60A" }; // Yellow
 
@@ -18,6 +18,7 @@ const AREA_ICONS = {
   "Salle de bain": <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-1C5.5 2.5 5 3 5 4v2"/><path d="M7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-3.3c0-.8-.5-1.5-1.2-1.8l-1.6-.7c-.7-.3-1.2-1-1.2-1.8V9c0-1.7-1.3-3-3-3H9Z"/></svg>,
   "Toilettes":     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 19v2"/><path d="M18 19v2"/><path d="M3 13h18c.6 0 1 .4 1 1v2c0 1.7-1.3 3-3 3H5c-1.7 0-3-1.3-3-3v-2c0-.6.4-1 1-1Z"/><path d="M7 13V8c0-1.7 1.3-3 3-3h4c1.7 0 3 1.3 3 3v5"/><line x1="12" y1="3" x2="12" y2="5"/></svg>,
   "Salon":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Z"/><path d="M4 13v7"/><path d="M20 13v7"/></svg>,
+  "Pause":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>,
 };
 
 const getMonday = (d) => {
@@ -58,6 +59,56 @@ const ActivityRing = ({ progress, color, size = 52, stroke = 5, children }) => {
       <div style={{ position: "absolute", display: "flex", alignItems: "center", justifyContent: "center" }}>
         {children}
       </div>
+    </div>
+  );
+};
+
+const DonutChart = ({ data, size = 220 }) => {
+  if (!data || data.length === 0) return null;
+  const total = data.length;
+  const center = size / 2;
+  const radius = size / 2 - 10;
+  const thickness = 50;
+  const innerRadius = radius - thickness;
+  let cumPercent = 0;
+
+  return (
+    <div style={{ display: "flex", justifyContent: "center", marginBottom: 32 }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {data.map((slice, i) => {
+          const startP = cumPercent;
+          const endP = cumPercent + (1 / total);
+          cumPercent = endP;
+
+          const startA = startP * 2 * Math.PI - Math.PI / 2;
+          const endA = endP * 2 * Math.PI - Math.PI / 2;
+          const midA = (startA + endA) / 2;
+
+          const x1 = center + innerRadius * Math.cos(startA);
+          const y1 = center + innerRadius * Math.sin(startA);
+          const x2 = center + radius * Math.cos(startA);
+          const y2 = center + radius * Math.sin(startA);
+          const x3 = center + radius * Math.cos(endA);
+          const y3 = center + radius * Math.sin(endA);
+          const x4 = center + innerRadius * Math.cos(endA);
+          const y4 = center + innerRadius * Math.sin(endA);
+          const largeArc = (endA - startA) > Math.PI ? 1 : 0;
+          const d = `M ${x1} ${y1} L ${x2} ${y2} A ${radius} ${radius} 0 ${largeArc} 1 ${x3} ${y3} L ${x4} ${y4} A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${x1} ${y1} Z`;
+          
+          const textRadius = innerRadius + (thickness / 2);
+          const tx = center + textRadius * Math.cos(midA);
+          const ty = center + textRadius * Math.sin(midA);
+
+          return (
+            <g key={i}>
+              <path d={d} fill={slice.color} stroke="#000" strokeWidth="4" />
+              <text x={tx} y={ty} textAnchor="middle" dy="0.35em" fill="#000" fontSize="11" fontWeight="700" style={{ pointerEvents: "none" }}>
+                {slice.label.substring(0, 2).toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 };
@@ -240,7 +291,7 @@ export default function CleaningRota() {
   };
 
   const getStyle = (area) => {
-    if (area === "🌴 Break") return BREAK_STYLE;
+    if (area === "Pause") return BREAK_STYLE;
     if (area === "🏠 Absent") return ABSENT_STYLE;
     return AREA_COLORS[area] || { bg: "#1C1C1E", border: "#2C2C2E", text: "#8E8E93", accent: "#8E8E93" };
   };
@@ -249,6 +300,17 @@ export default function CleaningRota() {
   const weekInCycle = (currentWeek % 5) + 1;
   const allAbsentCandidates = names;
   const accentColor = "#0A84FF"; // Apple System Blue for interactions
+
+  // Compute data for the Donut Chart
+  const pieData = names.map(name => {
+    const areaStr = currentAssignments[name];
+    if (!areaStr) return { color: "#2C2C2E", label: name };
+    const isBreak = areaStr === "Pause";
+    const isAbsent = areaStr === "🏠 Absent";
+    const areas = (isBreak || isAbsent) ? [areaStr] : areaStr.split(" + ");
+    const style = getStyle(areas[0]);
+    return { color: style.accent, label: name };
+  });
 
   return (
     <>
@@ -297,9 +359,9 @@ export default function CleaningRota() {
               )}
             </div>
             <div style={{ fontSize: 10, letterSpacing: 1 }}>
-              {syncStatus === "saving" && <span style={{ color: "#8E8E93" }}>synchro…</span>}
-              {syncStatus === "saved"  && <span style={{ color: "#32D74B" }}>✓ synchro</span>}
-              {syncStatus === "error"  && <span style={{ color: "#FF453A" }}>{syncErrorMsg ? `échec: ${syncErrorMsg}` : "échec synchro"}</span>}
+              {syncStatus === "saving" && <span style={{ color: "#8E8E93" }}>synchronisation…</span>}
+              {syncStatus === "saved"  && <span style={{ color: "#32D74B" }}>✓ synchronisé</span>}
+              {syncStatus === "error"  && <span style={{ color: "#FF453A" }}>{syncErrorMsg ? `échec: ${syncErrorMsg}` : "échec de la synchronisation"}</span>}
             </div>
           </div>
 
@@ -321,6 +383,9 @@ export default function CleaningRota() {
             })}
           </div>
 
+          {/* Attribution Wheel */}
+          <DonutChart data={pieData} />
+
           {/* Names Editor */}
           <div style={{
             background: "#1C1C1E", borderRadius: 12,
@@ -341,7 +406,7 @@ export default function CleaningRota() {
                     className="rota-input"
                     style={{
                       flex: "1 1 140px", padding: "9px 14px",
-                      border: "1px solid #3A3A3C", borderRadius: 12,
+                    border: "1px solid #3A3A3C", borderRadius: 8,
                       fontSize: 14, fontFamily: "inherit",
                       background: "#000", color: "#FFF",
                       transition: "border-color 0.15s",
@@ -448,7 +513,7 @@ export default function CleaningRota() {
               const areaStr = currentAssignments[name];
               if (!areaStr) return null;
               
-              const isBreak = areaStr === "🌴 Pause";
+              const isBreak = areaStr === "Pause";
               const isAbsent = areaStr === "🏠 Absent";
               const areas = (isBreak || isAbsent) ? [areaStr] : areaStr.split(" + ");
               
@@ -510,8 +575,8 @@ export default function CleaningRota() {
                             color: isAbsent ? "#48484A" : st.text,
                             fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
                             background: isAbsent ? "transparent" : st.bg,
-                            padding: "6px 12px", borderRadius: 12, display: "flex", alignItems: "center", gap: 6
-                          }}>{icon}{area}</span>
+                            padding: "6px 12px", borderRadius: 12, display: "flex", alignItems: "center", gap: 6,
+                          }}>{icon}{isAbsent ? <div style={{ width: 6, height: 6, background: "#FFF", borderRadius: "50%" }} /> : (isBreak ? null : area)}</span>
                         </div>
                       );
                     })}
@@ -548,7 +613,7 @@ export default function CleaningRota() {
                   {allAbsentCandidates.map(name => {
                     const isMarked = currentAbsent.includes(name);
                     const origArea = baseSchedule[currentWeek]?.[name] || "";
-                    const isOnBreak = origArea === "🌴 Pause";
+                    const isOnBreak = origArea === "Pause";
                     return (
                       <button key={name} className="rota-absence-btn" onClick={() => toggleAbsent(name)} style={{
                         padding: "10px 16px", borderRadius: 12,
@@ -712,7 +777,7 @@ export default function CleaningRota() {
                       </td>
                       {names.map(name => {
                         const areaStr = wa[name];
-                        const isBreak = areaStr === "🌴 Pause";
+                        const isBreak = areaStr === "Pause";
                         const isAbsent = areaStr === "🏠 Absent";
                         const areas = (isBreak || isAbsent) ? [areaStr] : areaStr.split(" + ");
                         
@@ -737,10 +802,10 @@ export default function CleaningRota() {
                                   fontWeight: (isBreak || isAbsent) ? 400 : 600,
                                   fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
                                   whiteSpace: "nowrap",
-                                  textDecoration: isAbsent ? "line-through" : "none",
+                                  textDecoration: "none",
                                   margin: "0 2px", display: "inline-flex", alignItems: "center", gap: 4
                                 }}>
-                                  {icon}{isAbsent ? "Absent" : isBreak ? "Pause" : area}
+                                  {icon}{isAbsent ? <div style={{ width: 6, height: 6, background: "#FFF", borderRadius: "50%" }} /> : (isBreak ? null : area)}
                                 </span>
                               );
                             })}
