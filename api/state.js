@@ -1,6 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { google } from "googleapis";
-import { generateBaseSchedule, redistributeChores } from "../lib/schedule.js";
+import { generateBaseSchedule, redistributeChores, AREAS } from "../lib/schedule.js";
 
 const kv = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL,
@@ -197,11 +197,14 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   // 1. Fetch current state to perform diff
   const existingEvents = await fetchExistingEvents(calendar, calendarId);
   const existingMap = new Map();
-  // Map key: YYYY-MM-DD_Name
   existingEvents.forEach(e => {
     const date = (e.start.dateTime || e.start.date || "").split("T")[0];
-    const name = (e.summary || "").split(" — ")[1];
-    if (date && name) existingMap.set(`${date}_${name}`, e);
+    if (e.summary === "Cleaning Rota") {
+      existingMap.set(`${date}_ALL`, e);
+    } else {
+      const name = (e.summary || "").split(" — ")[1];
+      if (date && name) existingMap.set(`${date}_${name}`, e);
+    }
   });
 
   // 2. Build desired state
@@ -220,32 +223,36 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     const cycleNumber = Math.floor(weekIdx / 5) + 1;
     const weekInCycle = (weekIdx % 5) + 1;
 
+    const assignedMap = {};
     names.forEach(name => {
       const area = effective[name];
-      if (!area || area === "🏠 Absent" || area === "🌴 Break") return;
-
-      const resource = {
-        summary: `${area} — ${name}`,
-        description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5`,
-        start: { dateTime: `${weekSundayStr}T09:00:00`, timeZone: "Europe/London" },
-        end:   { dateTime: `${weekSundayStr}T10:00:00`, timeZone: "Europe/London" },
-        extendedProperties: { private: { source: "cleaningrota" } },
-      };
-
-      const key = `${weekSundayStr}_${name}`;
-      const existing = existingMap.get(key);
-
-      if (existing) {
-        matchedIds.add(existing.id);
-        // Diff check: only update if details changed
-        if (existing.summary !== resource.summary || existing.description !== resource.description) {
-          requests.push({ method: "PATCH", url: `/calendar/v3/calendars/${encodedId}/events/${existing.id}`, body: resource });
-        }
-      } else {
-        // New event
-        requests.push({ method: "POST", url: `/calendar/v3/calendars/${encodedId}/events`, body: resource });
+      if (area && area !== "🏠 Absent" && area !== "🌴 Break") {
+        assignedMap[area] = name;
       }
     });
+
+    if (Object.keys(assignedMap).length === 0) return;
+
+    const descriptionLines = AREAS.map(area => assignedMap[area] ? `${area}: ${assignedMap[area]}` : null).filter(Boolean);
+    const resource = {
+      summary: "Cleaning Rota",
+      description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5\n\n${descriptionLines.join("\n")}`,
+      start: { dateTime: `${weekSundayStr}T09:00:00`, timeZone: "Europe/London" },
+      end:   { dateTime: `${weekSundayStr}T10:00:00`, timeZone: "Europe/London" },
+      extendedProperties: { private: { source: "cleaningrota" } },
+    };
+
+    const key = `${weekSundayStr}_ALL`;
+    const existing = existingMap.get(key);
+
+    if (existing) {
+      matchedIds.add(existing.id);
+      if (existing.summary !== resource.summary || existing.description !== resource.description) {
+        requests.push({ method: "PATCH", url: `/calendar/v3/calendars/${encodedId}/events/${existing.id}`, body: resource });
+      }
+    } else {
+      requests.push({ method: "POST", url: `/calendar/v3/calendars/${encodedId}/events`, body: resource });
+    }
   });
 
   // 3. Delete leftover events that weren't matched in the new schedule
