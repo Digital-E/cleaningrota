@@ -29,6 +29,14 @@ function addDays(dateStr, days) {
   return formatUTCDate(d);
 }
 
+function getMonday(dateStr) {
+  const d = new Date(dateStr + "T00:00:00Z");
+  const day = d.getUTCDay();
+  const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
+  d.setUTCDate(diff);
+  return formatUTCDate(d);
+}
+
 async function syncCalendar() {
   // Signal that a sync is needed
   await kv.set("rota:sync-needed", "1");
@@ -226,7 +234,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
       ? (redistributeChores(weekAssignments, absentList, names)?.assignments ?? weekAssignments)
       : weekAssignments;
 
-    const weekMondayStr = addDays(startDate, weekIdx * 7);
+    const weekMondayStr = getMonday(addDays(startDate, weekIdx * 7));
 
     // Filter: Only sync events within the next 4 weeks
     const eventDate = new Date(`${weekMondayStr}T00:00:00Z`);
