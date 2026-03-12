@@ -81,100 +81,108 @@ function makeCalendarClient() {
   return { calendar: google.calendar({ version: "v3", auth }), calendarId, auth };
 }
 
-async function deleteAllRotaEvents(calendar, calendarId, auth) {
+async function fetchExistingEvents(calendar, calendarId) {
   let pageToken;
-  const toDelete = [];
+  const events = [];
   do {
     const res = await calendar.events.list({
       calendarId,
       privateExtendedProperty: "source=cleaningrota",
       maxResults: 2500,
       pageToken,
+      singleEvents: true,
     });
-    toDelete.push(...(res.data.items || []));
+    events.push(...(res.data.items || []));
     pageToken = res.data.nextPageToken;
   } while (pageToken);
-
-  if (toDelete.length === 0) return;
-  console.log(`Deleting ${toDelete.length} rota events via batch API`);
-
-  const { token } = await auth.getAccessToken();
-  const encodedId = encodeURIComponent(calendarId);
-
-  for (let i = 0; i < toDelete.length; i += 50) {
-    const chunk = toDelete.slice(i, i + 50);
-    const boundary = `rota_del_${Date.now()}`;
-
-    const parts = chunk.map((e, idx) => [
-      `--${boundary}`,
-      `Content-Type: application/http`,
-      `Content-ID: <del${i + idx}>`,
-      ``,
-      `DELETE /calendar/v3/calendars/${encodedId}/events/${e.id}`,
-      ``,
-    ].join("\r\n"));
-
-    const body = parts.join("\r\n") + `\r\n--${boundary}--`;
-
-    const res = await fetch("https://www.googleapis.com/batch/calendar/v3", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": `multipart/mixed; boundary="${boundary}"`,
-      },
-      body,
-    });
-
-    const text = await res.text();
-    if (!res.ok) {
-      console.error(`Batch delete HTTP ${res.status}:`, text.slice(0, 400));
-    } else {
-      const failures = (text.match(/HTTP\/1\.1 [45]\d\d/g) || []).length;
-      if (failures > 0) console.error(`${failures}/${chunk.length} batch deletes failed`);
-    }
-  }
+  return events;
 }
 
-// Send up to 50 event inserts per HTTP request using the Google Batch API,
-// avoiding the per-request rate limit that kills individual concurrent inserts.
-async function batchInsertEvents(auth, calendarId, eventsToCreate) {
-  if (eventsToCreate.length === 0) return;
+// Generic batch processor for mixed DELETE, PATCH, and POST requests
+async function processBatch(auth, requests) {
+  if (requests.length === 0) return;
   const { token } = await auth.getAccessToken();
-  const encodedId = encodeURIComponent(calendarId);
 
-  for (let i = 0; i < eventsToCreate.length; i += 50) {
-    const chunk = eventsToCreate.slice(i, i + 50);
-    const boundary = `rota_batch_${Date.now()}`;
+  for (let i = 0; i < requests.length; i += 50) {
+    let chunk = requests.slice(i, i + 50);
+    let attempt = 0;
 
-    const parts = chunk.map((resource, idx) => [
-      `--${boundary}`,
-      `Content-Type: application/http`,
-      `Content-ID: <item${i + idx}>`,
-      ``,
-      `POST /calendar/v3/calendars/${encodedId}/events`,
-      `Content-Type: application/json`,
-      ``,
-      JSON.stringify(resource),
-    ].join("\r\n"));
+    while (chunk.length > 0 && attempt < 3) {
+      attempt++;
+      const boundary = `rota_batch_${Date.now()}`;
+      const currentMap = new Map();
 
-    const body = parts.join("\r\n") + `\r\n--${boundary}--`;
+      const parts = chunk.map((req, idx) => {
+        const id = `req${idx}`;
+        currentMap.set(id, req);
+        const headers = [
+          `--${boundary}`,
+          `Content-Type: application/http`,
+          `Content-ID: <${id}>`,
+          ``,
+          `${req.method} ${req.url}`,
+        ];
 
-    const res = await fetch("https://www.googleapis.com/batch/calendar/v3", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": `multipart/mixed; boundary="${boundary}"`,
-      },
-      body,
-    });
+        if (req.body) {
+          headers.push(`Content-Type: application/json`);
+          headers.push(``);
+          headers.push(JSON.stringify(req.body));
+        } else {
+          headers.push(``);
+        }
+        return headers.join("\r\n");
+      });
 
-    const text = await res.text();
-    if (!res.ok) {
-      console.error(`Batch insert HTTP ${res.status}:`, text.slice(0, 400));
-    } else {
-      const failures = (text.match(/HTTP\/1\.1 [45]\d\d/g) || []).length;
-      if (failures > 0) console.error(`${failures}/${chunk.length} batch items failed`);
+      const body = parts.join("\r\n") + `\r\n--${boundary}--`;
+
+      try {
+        const res = await fetch("https://www.googleapis.com/batch/calendar/v3", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": `multipart/mixed; boundary="${boundary}"`,
+          },
+          body,
+        });
+
+        const text = await res.text();
+        if (!res.ok) {
+          console.warn(`Batch HTTP ${res.status}, retrying...`);
+          await new Promise(r => setTimeout(r, 1000 * attempt));
+          continue;
+        }
+
+        const failed = [];
+        const responseParts = text.split(`--${boundary}`);
+        
+        for (const part of responseParts) {
+          const idMatch = part.match(/Content-ID: <(?:response-)?(req\d+)>/i);
+          const statusMatch = part.match(/HTTP\/1\.1 (\d{3})/);
+          if (idMatch && statusMatch) {
+            const status = parseInt(statusMatch[1], 10);
+            // Retry on Rate Limit (403/429) or Server Error (5xx)
+            if (status === 429 || status === 403 || status >= 500) {
+              const req = currentMap.get(idMatch[1]);
+              if (req) failed.push(req);
+            } else if (status >= 400 && status !== 404) {
+              console.error(`Item failed permanently: ${status}`);
+            }
+          }
+        }
+
+        if (failed.length > 0) {
+          console.log(`${failed.length} items failed, retrying...`);
+          chunk = failed;
+          await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+        } else {
+          chunk = []; // Success
+        }
+      } catch (err) {
+        console.error("Batch network error:", err);
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      }
     }
+    if (chunk.length > 0) console.error(`${chunk.length} items failed after retries`);
   }
 }
 
@@ -186,12 +194,21 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   }
   const { calendar, calendarId, auth } = client;
 
-  // Delete all existing rota events
-  await deleteAllRotaEvents(calendar, calendarId, auth);
+  // 1. Fetch current state to perform diff
+  const existingEvents = await fetchExistingEvents(calendar, calendarId);
+  const existingMap = new Map();
+  // Map key: YYYY-MM-DD_Name
+  existingEvents.forEach(e => {
+    const date = (e.start.dateTime || e.start.date || "").split("T")[0];
+    const name = (e.summary || "").split(" — ")[1];
+    if (date && name) existingMap.set(`${date}_${name}`, e);
+  });
 
-  // Build new events
+  // 2. Build desired state
   const baseSchedule = generateBaseSchedule(names, cycleCount);
-  const eventsToCreate = [];
+  const requests = [];
+  const encodedId = encodeURIComponent(calendarId);
+  const matchedIds = new Set();
 
   baseSchedule.forEach((weekAssignments, weekIdx) => {
     const absentList = absences[String(weekIdx)] || [];
@@ -205,19 +222,41 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
     names.forEach(name => {
       const area = effective[name];
-      // Skip absent and break people — only create events for cleaning duties
       if (!area || area === "🏠 Absent" || area === "🌴 Break") return;
-      eventsToCreate.push({
+
+      const resource = {
         summary: `${area} — ${name}`,
         description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5`,
         start: { dateTime: `${weekSundayStr}T09:00:00`, timeZone: "Europe/London" },
         end:   { dateTime: `${weekSundayStr}T10:00:00`, timeZone: "Europe/London" },
         extendedProperties: { private: { source: "cleaningrota" } },
-      });
+      };
+
+      const key = `${weekSundayStr}_${name}`;
+      const existing = existingMap.get(key);
+
+      if (existing) {
+        matchedIds.add(existing.id);
+        // Diff check: only update if details changed
+        if (existing.summary !== resource.summary || existing.description !== resource.description) {
+          requests.push({ method: "PATCH", url: `/calendar/v3/calendars/${encodedId}/events/${existing.id}`, body: resource });
+        }
+      } else {
+        // New event
+        requests.push({ method: "POST", url: `/calendar/v3/calendars/${encodedId}/events`, body: resource });
+      }
     });
   });
 
-  await batchInsertEvents(auth, calendarId, eventsToCreate);
+  // 3. Delete leftover events that weren't matched in the new schedule
+  existingEvents.forEach(e => {
+    if (!matchedIds.has(e.id)) {
+      requests.push({ method: "DELETE", url: `/calendar/v3/calendars/${encodedId}/events/${e.id}` });
+    }
+  });
+
+  console.log(`Syncing ${requests.length} changes to calendar`);
+  await processBatch(auth, requests);
 }
 
 export default async function handler(req, res) {
@@ -248,7 +287,13 @@ export default async function handler(req, res) {
     const client = makeCalendarClient();
     if (client) {
       try {
-        await deleteAllRotaEvents(client.calendar, client.calendarId, client.auth);
+        const events = await fetchExistingEvents(client.calendar, client.calendarId);
+        const encodedId = encodeURIComponent(client.calendarId);
+        const requests = events.map(e => ({
+          method: "DELETE",
+          url: `/calendar/v3/calendars/${encodedId}/events/${e.id}`
+        }));
+        await processBatch(client.auth, requests);
       } catch (err) {
         console.error("Calendar clear error:", err);
       }

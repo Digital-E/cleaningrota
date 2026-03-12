@@ -76,6 +76,7 @@ export default function CleaningRota() {
   const [absenceMode, setAbsenceMode] = useState(false);
   const [startDate, setStartDate] = useState(null);
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "saving" | "saved" | "error"
+  const [syncErrorMsg, setSyncErrorMsg] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const loaded = useRef(false);
   const webcalUrl = import.meta.env.VITE_CALENDAR_WEBCAL_URL;
@@ -98,17 +99,28 @@ export default function CleaningRota() {
   const saveState = useCallback((overrideNames = names) => {
     if (!startDate) return Promise.resolve();
     setSyncStatus("saving");
+    setSyncErrorMsg(null);
     return fetch("/api/state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ names: overrideNames, cycleCount, absences, startDate }),
     })
-      .then(r => { if (r.ok) setSyncStatus("saved"); else setSyncStatus("error"); })
+      .then(async (r) => {
+        if (!r.ok) throw new Error("Network error");
+        const data = await r.json();
+        if (data.syncError) {
+          setSyncStatus("error");
+          setSyncErrorMsg(data.syncError);
+        } else {
+          setSyncStatus("saved");
+        }
+      })
       .catch(() => setSyncStatus("error"));
   }, [names, cycleCount, absences, startDate]);
 
   const resetAll = () => {
     setSyncStatus("saving");
+    setSyncErrorMsg(null);
     fetch("/api/state", { method: "DELETE" })
       .then(r => {
         if (!r.ok) { setSyncStatus("error"); return; }
@@ -265,7 +277,7 @@ export default function CleaningRota() {
             <div style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1 }}>
               {syncStatus === "saving" && <span style={{ color: "#5A5550" }}>syncing…</span>}
               {syncStatus === "saved"  && <span style={{ color: "#28B868" }}>✓ synced</span>}
-              {syncStatus === "error"  && <span style={{ color: "#D04444" }}>sync failed</span>}
+              {syncStatus === "error"  && <span style={{ color: "#D04444" }}>{syncErrorMsg ? `sync failed: ${syncErrorMsg}` : "sync failed"}</span>}
             </div>
           </div>
 
