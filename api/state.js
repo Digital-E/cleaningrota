@@ -8,7 +8,7 @@ const kv = new Redis({
 });
 
 const DEFAULTS = {
-  names: ["Person 1", "Person 2", "Person 3", "Person 4", "Person 5"],
+  names: ["Coloc 1", "Coloc 2", "Coloc 3", "Coloc 4", "Coloc 5"],
   cycleCount: 4,
   absences: {},
   startDate: null,
@@ -246,7 +246,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     const assignedMap = {};
     names.forEach(name => {
       const area = effective[name];
-      if (area && area !== "🏠 Absent" && area !== "🌴 Break") {
+      if (area && area !== "🏠 Absent" && area !== "🌴 Pause") {
         assignedMap[area] = name;
       }
     });
@@ -261,7 +261,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
     const descriptionLines = AREAS.map(area => assignedMap[area] ? `${area}: ${assignedMap[area]}` : null).filter(Boolean);
     const resource = {
       summary: `🧹🧼🫧 Ménage Semaine du ${fmt(monDate)} au ${fmt(sunDate)}`,
-      description: `Cycle ${cycleNumber} · Week ${weekInCycle} of 5\n\n${descriptionLines.join("\n")}`,
+      description: `Cycle ${cycleNumber} · Semaine ${weekInCycle} sur 5\n\n${descriptionLines.join("\n")}`,
       start: { dateTime: `${weekMondayStr}T09:00:00`, timeZone: "Europe/London" },
       end:   { dateTime: `${weekMondayStr}T10:00:00`, timeZone: "Europe/London" },
       extendedProperties: { private: { source: "cleaningrota" } },
