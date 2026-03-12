@@ -29,18 +29,44 @@ function addDays(dateStr, days) {
   return formatUTCDate(d);
 }
 
-async function syncCalendar({ names, cycleCount, absences, startDate }) {
-  // Prevent concurrent syncs from creating duplicate events
-  const acquired = await kv.set("rota:sync-lock", "1", { nx: true, ex: 60 });
+async function syncCalendar() {
+  // Signal that a sync is needed
+  await kv.set("rota:sync-needed", "1");
+
+  // Try to acquire the lock to process the sync queue
+  const acquired = await kv.set("rota:sync-lock", "1", { nx: true, ex: 120 });
   if (!acquired) {
-    console.log("Sync already in progress — skipping");
+    console.log("Sync in progress — request queued via flag");
     return;
   }
 
   try {
-    await doSync({ names, cycleCount, absences, startDate });
-  } finally {
+    while (true) {
+      // Acknowledge current flag state
+      await kv.set("rota:sync-needed", "0");
+
+      // Fetch authoritative state from Redis
+      const state = await kv.get("rota");
+      if (state && state.startDate) {
+        await doSync(state);
+      }
+
+      // Atomic check: if flag was set to 1 again, keep looping. Else delete lock and exit.
+      const script = `
+        if redis.call("GET", KEYS[1]) == "1" then
+          return 1
+        else
+          redis.call("DEL", KEYS[2])
+          return 0
+        end`;
+      const keepGoing = await kv.eval(script, ["rota:sync-needed", "rota:sync-lock"], []);
+      
+      if (keepGoing === 0) break;
+      console.log("Pending changes detected, re-syncing...");
+    }
+  } catch (err) {
     await kv.del("rota:sync-lock");
+    throw err;
   }
 }
 
