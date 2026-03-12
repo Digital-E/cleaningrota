@@ -245,9 +245,12 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
     const assignedMap = {};
     names.forEach(name => {
-      const area = effective[name];
-      if (area && area !== "🏠 Absent" && area !== "🌴 Pause") {
-        assignedMap[area] = name;
+      const areaStr = effective[name];
+      if (areaStr && areaStr !== "🏠 Absent" && areaStr !== "🌴 Pause") {
+        const areas = areaStr.split(" + ");
+        areas.forEach(area => {
+          assignedMap[area] = name;
+        });
       }
     });
 

@@ -428,23 +428,28 @@ export default function CleaningRota() {
           {/* Assignment Cards */}
           <div style={{ display: "grid", gap: 7, marginBottom: 12 }}>
             {names.map((name) => {
-              const area = currentAssignments[name];
-              if (!area) return null;
-              const st = getStyle(area);
-              const isBreak = area === "🌴 Pause";
-              const isAbsent = area === "🏠 Absent";
+              const areaStr = currentAssignments[name];
+              if (!areaStr) return null;
+              
+              const isBreak = areaStr === "🌴 Pause";
+              const isAbsent = areaStr === "🏠 Absent";
+              const areas = (isBreak || isAbsent) ? [areaStr] : areaStr.split(" + ");
+              
+              // Use style of first area for border accent if multiple
+              const primarySt = getStyle(areas[0]);
+              
               const extraInfo = currentRedist?.extraDuties?.[name];
               const wasCalledIn = extraInfo?.type === "called_in";
               const wasUpgraded = extraInfo?.type === "upgraded";
               const wasReassigned = extraInfo?.type === "reassigned";
               const hasExtra = wasCalledIn || wasUpgraded;
-              const difficulty = DIFFICULTY[area];
+              // const difficulty = DIFFICULTY[area]; // Calculated per pill
 
               return (
                 <div key={name} style={{
                   background: "#111010",
                   border: "1px solid #1E1C19",
-                  borderLeft: `3px solid ${isAbsent ? "#1C1A17" : hasExtra ? EXTRA_STYLE.accent : st.accent}`,
+                  borderLeft: `3px solid ${isAbsent ? "#1C1A17" : hasExtra ? EXTRA_STYLE.accent : primarySt.accent}`,
                   borderRadius: 10, padding: "14px 20px",
                   display: "flex", justifyContent: "space-between", alignItems: "center",
                   opacity: isAbsent ? 0.3 : 1,
@@ -477,23 +482,31 @@ export default function CleaningRota() {
                       }}>DÉPLACÉ</span>
                     )}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    {difficulty && !isBreak && !isAbsent && (
-                      <span style={{
-                        fontSize: 8, color: st.text, opacity: 0.3,
-                        fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1,
-                      }}>{"★".repeat(difficulty)}</span>
-                    )}
-                    <span style={{
-                      fontSize: 13,
-                      color: isAbsent ? "#252320" : st.text,
-                      fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
-                      fontWeight: (isBreak || isAbsent) ? 300 : 400,
-                      background: isAbsent ? "transparent" : st.bg,
-                      border: `1px solid ${isAbsent ? "transparent" : st.border}`,
-                      padding: "3px 14px", borderRadius: 20,
-                      letterSpacing: 0.3,
-                    }}>{area}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {areas.map((area, idx) => {
+                      const st = getStyle(area);
+                      const diff = DIFFICULTY[area];
+                      return (
+                        <div key={idx} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          {diff && !isBreak && !isAbsent && (
+                            <span style={{
+                              fontSize: 8, color: st.text, opacity: 0.3,
+                              fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1,
+                            }}>{"★".repeat(diff)}</span>
+                          )}
+                          <span style={{
+                            fontSize: 13,
+                            color: isAbsent ? "#252320" : st.text,
+                            fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
+                            fontWeight: (isBreak || isAbsent) ? 300 : 400,
+                            background: isAbsent ? "transparent" : st.bg,
+                            border: `1px solid ${isAbsent ? "transparent" : st.border}`,
+                            padding: "3px 14px", borderRadius: 20,
+                            letterSpacing: 0.3,
+                          }}>{area}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -695,32 +708,40 @@ export default function CleaningRota() {
                         }}>{weekDate(weekIdx, startDate)}</div>
                       </td>
                       {names.map(name => {
-                        const area = wa[name];
-                        const isBreak = area === "🌴 Pause";
-                        const isAbsent = area === "🏠 Absent";
+                        const areaStr = wa[name];
+                        const isBreak = areaStr === "🌴 Pause";
+                        const isAbsent = areaStr === "🏠 Absent";
+                        const areas = (isBreak || isAbsent) ? [areaStr] : areaStr.split(" + ");
+                        
                         const extraInfo = rd?.extraDuties?.[name];
                         const hasExtra = extraInfo?.type === "called_in" || extraInfo?.type === "upgraded";
-                        const st = getStyle(area);
+                        
                         return (
                           <td key={name} style={{
                             padding: "7px 3px", borderBottom: "1px solid #161412",
                             textAlign: "center",
                             background: isCurrentRow ? "rgba(200,149,42,0.03)" : "transparent",
                           }}>
-                            <span style={{
-                              display: "inline-block",
-                              background: isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.bg : st.bg,
-                              color: isAbsent ? "#201E1C" : hasExtra ? EXTRA_STYLE.text : st.text,
-                              padding: "2px 6px", borderRadius: 4, fontSize: 9,
-                              fontWeight: (isBreak || isAbsent) ? 300 : 400,
-                              fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
-                              border: `1px solid ${isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.border : st.border}`,
-                              whiteSpace: "nowrap",
-                              textDecoration: isAbsent ? "line-through" : "none",
-                              letterSpacing: 0.2,
-                            }}>
-                              {isAbsent ? "Absent" : isBreak ? "Pause" : area.replace(/^..\s/, "")}
-                            </span>
+                            {areas.map((area, idx) => {
+                              const st = getStyle(area);
+                              return (
+                                <span key={idx} style={{
+                                  display: "inline-block",
+                                  background: isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.bg : st.bg,
+                                  color: isAbsent ? "#201E1C" : hasExtra ? EXTRA_STYLE.text : st.text,
+                                  padding: "2px 6px", borderRadius: 4, fontSize: 9,
+                                  fontWeight: (isBreak || isAbsent) ? 300 : 400,
+                                  fontStyle: (isBreak || isAbsent) ? "italic" : "normal",
+                                  border: `1px solid ${isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.border : st.border}`,
+                                  whiteSpace: "nowrap",
+                                  textDecoration: isAbsent ? "line-through" : "none",
+                                  letterSpacing: 0.2,
+                                  margin: "0 2px",
+                                }}>
+                                  {isAbsent ? "Absent" : isBreak ? "Pause" : area.replace(/^..\s/, "")}
+                                </span>
+                              );
+                            })}
                           </td>
                         );
                       })}
