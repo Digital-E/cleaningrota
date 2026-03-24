@@ -6,21 +6,61 @@ const FLATMATES_DEFAULT = ["Coloc 1", "Coloc 2", "Coloc 3", "Coloc 4", "Coloc 5"
 const AREA_COLORS = {
   "Cuisine":       { bg: "rgba(255, 45, 85, 0.15)", border: "rgba(255, 45, 85, 0.3)", text: "#FF375F", accent: "#FF375F" },
   "Salle de bain": { bg: "rgba(160, 255, 3, 0.15)", border: "rgba(160, 255, 3, 0.3)", text: "#A0FF03", accent: "#A0FF03" },
-  "Toilettes":     { bg: "rgba(100, 210, 255, 0.15)", border: "rgba(100, 210, 255, 0.3)", text: "#64D2FF", accent: "#64D2FF" },
-  "Salon":         { bg: "rgba(255, 159, 10, 0.15)", border: "rgba(255, 159, 10, 0.3)", text: "#FF9F0A", accent: "#FF9F0A" },
+  "Toilettes/Entrée":     { bg: "rgba(100, 210, 255, 0.15)", border: "rgba(100, 210, 255, 0.3)", text: "#64D2FF", accent: "#64D2FF" },
+  "Salon/Véranda":         { bg: "rgba(255, 159, 10, 0.15)", border: "rgba(255, 159, 10, 0.3)", text: "#FF9F0A", accent: "#FF9F0A" },
 };
-const BREAK_STYLE =  { bg: "#2C2C2E", border: "#3A3A3C", text: "#98989D", accent: "#8E8E93" }; // System Grey
+const BREAK_STYLE =  { bg: "rgba(191, 90, 242, 0.15)", border: "rgba(191, 90, 242, 0.3)", text: "#BF5AF2", accent: "#BF5AF2" }; // Purple
 const ABSENT_STYLE = { bg: "#2C2C2E", border: "#3A3A3C", text: "#98989D", accent: "#8E8E93" }; // System Grey
 const EXTRA_STYLE =  { bg: "rgba(255, 214, 10, 0.15)", border: "rgba(255, 214, 10, 0.3)", text: "#FFD60A", accent: "#FFD60A" }; // Yellow
 
 const AREA_ICONS = {
   "Cuisine":       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>,
   "Salle de bain": <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-1C5.5 2.5 5 3 5 4v2"/><path d="M7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-3.3c0-.8-.5-1.5-1.2-1.8l-1.6-.7c-.7-.3-1.2-1-1.2-1.8V9c0-1.7-1.3-3-3-3H9Z"/></svg>,
-  "Toilettes":     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 19v2"/><path d="M18 19v2"/><path d="M3 13h18c.6 0 1 .4 1 1v2c0 1.7-1.3 3-3 3H5c-1.7 0-3-1.3-3-3v-2c0-.6.4-1 1-1Z"/><path d="M7 13V8c0-1.7 1.3-3 3-3h4c1.7 0 3 1.3 3 3v5"/><line x1="12" y1="3" x2="12" y2="5"/></svg>,
-  "Salon":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Z"/><path d="M4 13v7"/><path d="M20 13v7"/></svg>,
+  "Toilettes/Entrée":     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 19v2"/><path d="M18 19v2"/><path d="M3 13h18c.6 0 1 .4 1 1v2c0 1.7-1.3 3-3 3H5c-1.7 0-3-1.3-3-3v-2c0-.6.4-1 1-1Z"/><path d="M7 13V8c0-1.7 1.3-3 3-3h4c1.7 0 3 1.3 3 3v5"/><line x1="12" y1="3" x2="12" y2="5"/></svg>,
+  "Salon/Véranda":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Z"/><path d="M4 13v7"/><path d="M20 13v7"/></svg>,
   "Pause":         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>,
 };
-const LIGHTNING_ICON = <svg width="11" height="11" viewBox="0 0 24 24" fill="#8E8E93" stroke="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>;
+const CHORES = {
+  "Cuisine": [
+    "Nettoyer les plans de travail",
+    "Dégraisser la cuisinière et les plaques",
+    "Nettoyer le micro-ondes (intérieur)",
+    "Récurer l'évier",
+    "Balayer et laver le sol",
+    "Vider la poubelle et changer le sac",
+    "Vider poubelles de tri sélectif",
+    "Vérifier stocks produits ménagers et faire une liste de courses si besoin",
+    "Essuyer l'extérieur du frigo",
+    "Sortir poubelle noire le lundi soir (collecte mardi matin)",
+    "Sortir poubelle verte le mardi soir (collecte lundi matin)",
+  ],
+  "Salle de bain": [
+    "Récurer la douche / baignoire",
+    "Nettoyer le lavabo et le robinet",
+    "Dégivrer le miroir",
+    "Laver le sol",
+    "Vider la poubelle",
+    "Nettoyer la bonde et enlever les cheveux",
+    "Arrosser les plantes",
+  ],
+  "Toilettes/Entrée": [
+    "Nettoyer la cuvette, la lunette et l'abattant",
+    "Laver le sol des toilettes",
+    "Balayer et laver le sol de l'entrée",
+    "Ranger les chaussures",
+    "Essuyer les interrupteurs et poignées de porte",
+  ],
+  "Salon/Véranda": [
+    "Passer l'aspirateur",
+    "Dépoussiérer les surfaces et meubles",
+    "Nettoyer les vitres et portes-fenêtres",
+    "Ranger et désencombrer",
+    "Laver le sol",
+    "Arroser les plantes",
+  ],
+};
+
+const LIGHTNING_ICON =<svg width="11" height="11" viewBox="0 0 24 24" fill="#8E8E93" stroke="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>;
 
 const getMonday = (d) => {
   const date = new Date(d);
@@ -160,6 +200,8 @@ export default function CleaningRota() {
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "saving" | "saved" | "error"
   const [syncErrorMsg, setSyncErrorMsg] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showLedger, setShowLedger] = useState(false);
+  const [openChore, setOpenChore] = useState(null);
   const loaded = useRef(false);
   const webcalUrl = import.meta.env.VITE_CALENDAR_WEBCAL_URL;
 
@@ -188,8 +230,9 @@ export default function CleaningRota() {
       body: JSON.stringify({ names: overrideNames, cycleCount, absences, startDate }),
     })
       .then(async (r) => {
-        if (!r.ok) throw new Error("Network error");
-        const data = await r.json();
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || `Erreur serveur HTTP ${r.status}`);
+        
         if (data.syncError) {
           setSyncStatus("error");
           setSyncErrorMsg(data.syncError);
@@ -197,7 +240,10 @@ export default function CleaningRota() {
           setSyncStatus("saved");
         }
       })
-      .catch(() => setSyncStatus("error"));
+      .catch((err) => {
+        setSyncStatus("error");
+        setSyncErrorMsg(err.message);
+      });
   }, [names, cycleCount, absences, startDate]);
 
   const resetAll = () => {
@@ -223,7 +269,7 @@ export default function CleaningRota() {
     setSyncStatus("saving");
     const t = setTimeout(() => saveState(), 2000);
     return () => clearTimeout(t);
-  }, [names, cycleCount, absences, startDate]);
+  }, [names, cycleCount, absences, startDate, saveState]);
 
   const baseSchedule = useMemo(() => generateBaseSchedule(names, cycleCount), [names, cycleCount]);
   const totalWeeks = cycleCount * 5;
@@ -348,7 +394,7 @@ export default function CleaningRota() {
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               {webcalUrl ? (
                 <div>
-                  <p style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase", margin: "0 0 2px" }}>Abonnement</p>
+                  <p style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase", margin: "0 0 2px" }}>Lien Google Calendar</p>
                   <a href={webcalUrl} style={{ fontSize: 13, color: accentColor, fontWeight: 500, wordBreak: "break-all", textDecoration: "none" }}>
                     {webcalUrl}
                   </a>
@@ -367,21 +413,39 @@ export default function CleaningRota() {
           </div>
 
           {/* Area Legend */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 32, flexWrap: "wrap" }}>
-            {AREAS.map(area => {
-              const c = AREA_COLORS[area];
-              return (
-                <div key={area} style={{
-                  background: "#1C1C1E", 
-                  borderRadius: 20, padding: "6px 12px",
-                  fontSize: 13, color: c.text, fontWeight: 500,
-                  display: "flex", alignItems: "center", gap: 7,
-                }}>
-                  {AREA_ICONS[area]}
-                  <span>{area}</span>
-                </div>
-              );
-            })}
+          <div style={{ marginBottom: 32 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {AREAS.map(area => {
+                const c = AREA_COLORS[area];
+                const isOpen = openChore === area;
+                return (
+                  <button key={area} onClick={() => setOpenChore(isOpen ? null : area)} style={{
+                    background: isOpen ? c.bg : "#1C1C1E",
+                    border: `1px solid ${isOpen ? c.accent : "transparent"}`,
+                    borderRadius: 20, padding: "6px 12px",
+                    fontSize: 13, color: c.text, fontWeight: 500,
+                    display: "flex", alignItems: "center", gap: 7,
+                    cursor: "pointer", fontFamily: "inherit",
+                  }}>
+                    {AREA_ICONS[area]}
+                    <span>{area}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {openChore && CHORES[openChore] && (
+              <div style={{
+                marginTop: 10, background: "#1C1C1E", borderRadius: 12,
+                padding: "14px 18px",
+                borderLeft: `3px solid ${AREA_COLORS[openChore]?.accent}`,
+              }}>
+                <ul style={{ margin: 0, padding: "0 0 0 16px", listStyle: "disc" }}>
+                  {CHORES[openChore].map((chore, i) => (
+                    <li key={i} style={{ fontSize: 13, color: "#EBEBF5CC", lineHeight: 1.8 }}>{chore}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Attribution Wheel */}
@@ -663,13 +727,19 @@ export default function CleaningRota() {
               background: "#1C1C1E", borderRadius: 12,
               padding: "20px 24px", marginBottom: 12,
             }}>
-              <div style={{ marginBottom: 16 }}>
-                <span style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase" }}>Registre d'Équité</span>
-                <p style={{ fontSize: 12, color: "#636366", margin: "5px 0 0" }}>
-                  Cuisine ★★★★ · Salle de bain ★★★ · Toilettes ★★ · Salon ★
-                </p>
+              <div
+                onClick={() => setShowLedger(v => !v)}
+                style={{ marginBottom: showLedger ? 16 : 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between" }}
+              >
+                <div>
+                  <span style={{ fontSize: 11, color: "#8E8E93", fontWeight: 600, textTransform: "uppercase" }}>Registre d'Équité</span>
+                  {showLedger && <p style={{ fontSize: 12, color: "#636366", margin: "5px 0 0" }}>
+                    Cuisine ★★★★ · Salle de bain ★★★ · Toilettes/Entrée ★★ · Salon/Véranda ★
+                  </p>}
+                </div>
+                <span style={{ fontSize: 12, color: "#636366" }}>{showLedger ? "▲" : "▼"}</span>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 8 }}>
+              {showLedger && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 8 }}>
                 {names.map(name => {
                   const data = fairnessLedger[name];
                   const netScore = data.totalDifficulty - (data.absences * 2);
@@ -717,7 +787,7 @@ export default function CleaningRota() {
                     </div>
                   );
                 })}
-              </div>
+              </div>}
             </div>
           )}
 

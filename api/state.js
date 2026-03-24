@@ -44,7 +44,7 @@ async function syncCalendar() {
   // Try to acquire the lock to process the sync queue
   const acquired = await kv.set("rota:sync-lock", "1", { nx: true, ex: 120 });
   if (!acquired) {
-    console.log("Sync in progress — request queued via flag");
+    console.warn("⚠️ Sync lock already held. (If your server restarted recently, wait 2 mins or reset data)");
     return;
   }
 
@@ -202,6 +202,7 @@ async function doSync({ names, cycleCount, absences, startDate }) {
   }
   const { calendar, calendarId, auth } = client;
 
+  console.log(`Starting sync for ${names.length} people. startDate: ${startDate}`);
   // 1. Fetch current state to perform diff
   const existingEvents = await fetchExistingEvents(calendar, calendarId);
   const existingMap = new Map();
@@ -238,7 +239,10 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
     // Filter: Only sync events within the next 4 weeks
     const eventDate = new Date(`${weekMondayStr}T00:00:00Z`);
-    if (eventDate < windowStart || eventDate > windowEnd) return;
+    if (eventDate < windowStart || eventDate > windowEnd) {
+      console.log(`Skipping week ${weekIdx + 1} (${weekMondayStr}) — outside 4-week window.`);
+      return;
+    }
 
     const cycleNumber = Math.floor(weekIdx / 5) + 1;
     const weekInCycle = (weekIdx % 5) + 1;
@@ -296,13 +300,23 @@ async function doSync({ names, cycleCount, absences, startDate }) {
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
-    const state = (await kv.get("rota")) ?? DEFAULTS;
-    return res.status(200).json(state);
+    try {
+      const state = (await kv.get("rota")) ?? DEFAULTS;
+      return res.status(200).json(state);
+    } catch (err) {
+      console.error("Redis GET error:", err);
+      return res.status(200).json(DEFAULTS);
+    }
   }
 
   if (req.method === "POST") {
     const { names, cycleCount, absences, startDate } = req.body;
-    await kv.set("rota", { names, cycleCount, absences, startDate });
+    
+    try {
+      await kv.set("rota", { names, cycleCount, absences, startDate });
+    } catch (err) {
+      return res.status(500).json({ error: "Erreur Redis (Vérifiez vos variables Upstash)" });
+    }
 
     if (startDate) {
       try {

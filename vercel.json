@@ -1,4 +1,7 @@
 {
+  "devCommand": "npm run dev -- --port $PORT",
+  "buildCommand": "vite build",
+  "outputDirectory": "dist",
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
