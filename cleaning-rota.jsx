@@ -56,7 +56,7 @@ const CHORES = {
     "Nettoyer les vitres et portes-fenêtres",
     "Ranger et désencombrer",
     "Laver le sol",
-    "Arroser les plantes",
+    "Arroser les plantes"
   ],
 };
 
