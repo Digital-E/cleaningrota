@@ -215,6 +215,12 @@ export default function CleaningRota() {
         if (data.absences) setAbsences(data.absences);
         const sd = data.startDate || new Date().toISOString().split("T")[0];
         setStartDate(sd);
+        // Jump to current week on load
+        const base = getMonday(new Date(`${sd}T00:00:00`));
+        const now = getMonday(new Date());
+        const diffMs = now - base;
+        const weekIdx = Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
+        setCurrentWeek(Math.max(0, weekIdx));
         loaded.current = true;
       })
       .catch(() => { loaded.current = true; });
