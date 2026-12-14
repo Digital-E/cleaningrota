@@ -874,7 +874,6 @@ export default function CleaningRota() {
                               const icon = AREA_ICONS[area];
                               return (
                                 <span key={idx} style={{
-                                  display: "inline-block",
                                   background: isAbsent ? "transparent" : hasExtra ? EXTRA_STYLE.bg : st.bg || "#333",
                                   color: isAbsent ? "#636366" : hasExtra ? EXTRA_STYLE.text : st.text || "#FFF",
                                   padding: "3px 8px", borderRadius: 6, fontSize: 10,
