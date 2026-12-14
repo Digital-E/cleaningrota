@@ -261,6 +261,7 @@ export default function CleaningRota() {
         setNames([...FLATMATES_DEFAULT]);
         setCycleCount(4);
         setAbsences({});
+        setStartDate(new Date().toISOString().split("T")[0]);
         setCurrentWeek(0);
         setAbsenceMode(false);
         setConfirmReset(false);
